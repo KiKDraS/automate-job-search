@@ -14,6 +14,7 @@ an agent; the user posts.
   feed or open LinkedIn.
 - The user's angle: what they want to add. If missing, ask once.
 - `<data dir>/profile.md` and the base resume for the user's evidence.
+- `.opencode/docs/writing-style.md` for positioning and omissions.
 - The post's language; the user's override wins (`voice-rules.md` →
   Language).
 
@@ -37,6 +38,8 @@ an agent; the user posts.
 
 - Every claim traces to `profile.md`, the resume, or the user's brief. Never
   invent a metric, a project, or shared history with the author.
+- Load `writing-style`: a comment is outbound. No gap list, no self-rejection,
+  no redundant clarification.
 - No AI vocabulary; follow `voice-rules.md`.
 - One comment per request. No automation, no scheduling, no engagement
   analytics.

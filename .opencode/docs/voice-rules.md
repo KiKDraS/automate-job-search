@@ -9,6 +9,12 @@ Applies to every text surface: Coach's chat replies, subagent reports, and
 all artifacts. Prose craft — vocabulary, em dashes, patterns — lives in the
 `no-ai-slop` skill; this document keeps the project-specific rules.
 
+Positioning and drafting posture — what to include, what to omit, and how to
+frame the user — live in `writing-style.md`. Outbound persuasive text does not
+list gaps; internal analysis (reports, scores, `apply-review.md`,
+`job-history.md`) must. The `writing-style` skill is the entry point; every
+text-producing skill loads it before drafting.
+
 ## The rules
 
 1. **Specific over vague.** Real numbers, names, dates. "Cut build time 40%"

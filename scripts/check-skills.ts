@@ -7,6 +7,7 @@
  *   - missing SKILL.md, frontmatter, name, or description
  *   - missing `.opencode/docs/*.md` file referenced from AGENTS.md or .opencode
  *   - missing skill-local `assets/` or `references/` file
+ *   - a text-producing skill or agent missing the `writing-style.md` reference
  *
  * Warnings (exit 0):
  *   - description over the token-economy budget (~40 words)
@@ -20,6 +21,18 @@ const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const DESCRIPTION_WORD_BUDGET = 40
 const DOCS_REF_PATTERN = /\.opencode\/docs\/[a-z0-9-]+\.md/g
 const LOCAL_REF_PATTERN = /`((?:assets|references)\/[^`]+)`/g
+const WRITING_STYLE_REF = ".opencode/docs/writing-style.md"
+const TEXT_SKILLS = new Set([
+  "application-email",
+  "cover-letter",
+  "linkedin-comment",
+  "linkedin-post",
+  "outreach",
+  "profile-audit",
+  "tailor-resume",
+  "writing-style",
+])
+const TEXT_AGENTS = ["artifact-writer.md", "coach.md", "draft-review.md", "presence-coach.md"]
 
 function extractFrontmatter(source: string): string | null {
   if (!source.startsWith("---\n") && !source.startsWith("---\r\n")) {
@@ -117,6 +130,24 @@ async function main(): Promise<void> {
       } catch {
         problems.push(`${id}: \`${ref}\` referenced but missing`)
       }
+    }
+    if (TEXT_SKILLS.has(id) && !source.includes(WRITING_STYLE_REF)) {
+      problems.push(`${id}: missing reference to \`${WRITING_STYLE_REF}\``)
+    }
+  }
+
+  // ---- text-producing agents ----
+  for (const agent of TEXT_AGENTS) {
+    const agentFile = path.resolve(ROOT, ".opencode", "agents", agent)
+    let source: string
+    try {
+      source = await fs.readFile(agentFile, "utf8")
+    } catch {
+      problems.push(`.opencode/agents/${agent}: missing`)
+      continue
+    }
+    if (!source.includes(WRITING_STYLE_REF)) {
+      problems.push(`.opencode/agents/${agent}: missing reference to \`${WRITING_STYLE_REF}\``)
     }
   }
 

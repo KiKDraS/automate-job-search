@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-11-30
+
+### Fixed
+
+- The TUI sends the synthetic greeting itself, shows the Coach menu as a notice,
+  and navigates immediately instead of blocking for 12 seconds and showing a
+  timeout toast. The server half remains the fallback for sessions created
+  outside the TUI and logs every skip reason to `logs/welcome.log`.
+- The greeting menu lists the exact commands: `/job/setup`, `/job/search`,
+  `/job/report`, `/job/tailor`, `/job/cover-letter`, `/job/outreach`, and
+  `/job/schedule`.
+
 ## [0.21.0] - 2026-11-27
 
 ### Changed

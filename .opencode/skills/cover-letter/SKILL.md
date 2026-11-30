@@ -11,6 +11,7 @@ Produces `cover-letter.md` in the job folder. Short, specific, human.
 
 - Job folder (`posting.md`, and `resume.md` if it exists).
 - `<data dir>/profile.md`.
+- `.opencode/docs/writing-style.md` for positioning and omissions.
 - `<data dir>/language.md` for any document-language override.
 - Length target: 150–250 words, one page (`voice-rules.md`).
 
@@ -36,6 +37,9 @@ Produces `cover-letter.md` in the job folder. Short, specific, human.
 
 - Every user claim traces to profile or resume; every employer claim to the
   posting.
+- Load `writing-style`: one tenure per acquisition, no gap list, precise
+  attribution, no redundant clarification. The letter is outbound; gaps stay
+  in the internal notes.
 - Total experience comes from `scripts/experience.ts` (run against
   `profile.md`); never hard-code a number in this skill. If the profile has no
   role dates, omit it.

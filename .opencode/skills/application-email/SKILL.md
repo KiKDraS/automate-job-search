@@ -12,6 +12,7 @@ sends, never opens a mail client, and never handles credentials.
 
 - The feed lead file in `<data dir>/feed/` with `- Email:`.
 - `<data dir>/profile.md`, the base resume, and `voice-rules.md`.
+- `.opencode/docs/writing-style.md` for positioning and omissions.
 - The post text for the role and requirements.
 - The job folder's tailored `resume.pdf` when one exists; otherwise the base
   resume is the attachment the user will send.
@@ -26,9 +27,9 @@ sends, never opens a mail client, and never handles credentials.
 2. Draft:
    - **To:** the address from the feed lead.
    - **Cc:** include it only when the post asks to copy someone.
-   - **Subject:** `Application — <role> — <Your Name>` in the post's language,
-     unless the post requests a specific subject; use the post's exact subject
-     then.
+   - **Subject:** clear and human, e.g. `<role> — <Your Name>` in the post's
+     language. If the post requests a specific subject, use it exactly. No
+     "Application" or "Postulación" prefix unless the post asks for one.
    - **Body:** 120–180 words.
      - Greeting.
      - The role and where it was seen (the LinkedIn post).
@@ -36,6 +37,8 @@ sends, never opens a mail client, and never handles credentials.
        React.js/TypeScript in production, identity capture at 1,000+
        verifications/day, React.js to Next.js migration with 15% faster loads,
        remote from Argentina, English C1. Use only what the post asks for.
+     - Do not list missing tools, gaps, or self-rejections. If a point has no
+       evidence, leave it out.
      - Mention the attached resume.
      - Close with availability for a call.
    - No invented facts, no rate unless `preferences.md` states one, no
@@ -86,5 +89,7 @@ sends, never opens a mail client, and never handles credentials.
 - Every claim traces to `profile.md`, the resume, the post, or the user's
   brief. For a Low lead, state the gap in the report; do not present the email
   as a strong application.
+- No gap list in the body. Gaps and weak matches go in the report and the
+  evidence table; the email is strength-first.
 - Follow the post's language; the user's per-job override wins.
 - No attachments are created here. The user attaches `resume.pdf` when sending.

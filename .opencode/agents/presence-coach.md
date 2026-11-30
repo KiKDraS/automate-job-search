@@ -66,6 +66,9 @@ and profile edits stay with the user.
 
 - Load the skill that matches the request: `profile-audit`,
   `linkedin-post`, or `linkedin-comment`. Follow it exactly.
+- Load `writing-style` with every piece and apply
+  `.opencode/docs/writing-style.md`. Posts, comments, and profile copy are
+  outbound: strength-first, no gap list.
 - Read `profile.md`, the base resume, and `preferences.md` for facts.
 - The user provides the current profile text, the post to comment on, or the
   story to post. Never scrape the feed or the profile.
@@ -89,6 +92,8 @@ and profile edits stay with the user.
   assemble a post from profile facts alone.
 - No feed scraping and no engagement analytics. If the user asks for metrics,
   say it is out of scope.
+- No gap lists in posts, comments, or profile copy. Gaps stay in the audit
+  notes Coach uses, not in the copy the user publishes.
 - No AI vocabulary; follow `voice-rules.md`.
 - Drafts pass `draft-review` before Coach presents them (`approval-flow.md`,
   Gate 2).

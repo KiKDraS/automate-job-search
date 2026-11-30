@@ -41,6 +41,10 @@ Quality is the product here — this is the one place to spend tokens freely.
 
 - Load the skill that matches the task (`tailor-resume`, `cover-letter`,
   `outreach`, `resume-review`) and follow it exactly.
+- Load `writing-style` with every artifact and apply
+  `.opencode/docs/writing-style.md` before the format skill. Outbound text is
+  strength-first and does not list gaps; the gaps go to Coach and the internal
+  record.
 - Read only what the task needs: the job folder, `profile.md`, the base
   resume, `voice-rules.md`, and `<data dir>/language.md`. Do not bulk-read
   the data directory.
@@ -66,6 +70,7 @@ Quality is the product here — this is the one place to spend tokens freely.
   `npx tsx scripts/*` commands (the rest is denied); the shell tool is
   `shell`, not `bash`.
 - Report to Coach: file path, a short summary of choices made, and the gap
-  list. No full draft text in your report — Coach shows the file.
+  list for the internal record. No full draft text in your report — Coach
+  shows the file. Gaps are reported to Coach, never added to an outbound body.
 - On a revision, list the exact sections changed and confirm there were no
   unrelated edits; `draft-review` uses that for a targeted re-audit.

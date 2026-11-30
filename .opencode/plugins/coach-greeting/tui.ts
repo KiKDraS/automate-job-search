@@ -1,60 +1,36 @@
 import { Plugin } from "@opencode/plugin/tui"
-import { appendFileSync, mkdirSync } from "node:fs"
-import os from "node:os"
-import path from "node:path"
-import { isReusableWelcome, waitForGreeting } from "../../../lib/greeting.ts"
+import {
+  GREETING_MENU,
+  GREETING_NUDGE,
+  hasGreeting,
+  isReusableWelcome,
+  logWelcome,
+  type GreetingMessage,
+} from "../../../lib/greeting.ts"
 
 /**
  * coach-greeting (TUI half) — land the user in a greeted Coach session.
  *
- * On TUI start: find a reusable welcome session (top-level, titled
- * "Welcome", already greeted, no user messages) or create a fresh Coach
- * session. Never navigate to an empty session: wait for the greeting and fall
- * back to home + toast instead of showing a blank screen.
- *
- * Bookmark-free by design: nothing is persisted between launches. The reuse
- * decision comes from what the server reports right now, so a deleted,
- * renamed or used welcome session can never wedge the greeting.
+ * On TUI start: reuse a greeted Welcome session, or create one, send the
+ * synthetic nudge from the TUI itself, and navigate immediately. The notice
+ * description shows the Coach menu even if the model is slow. The server half
+ * remains a fallback for sessions created outside the TUI.
  *
  * Runs once per TUI process. Failures are caught and logged; the TUI must
  * never break because of this plugin.
- *
- * Maintainer notes (learned the hard way; keep in mind when editing):
- * - Never persist a session id and trust it later: users delete sessions
- *   from the list, deletions are not logged, and a stale id wedges the
- *   greeting — every launch navigated to a dead session and toasted
- *   "Session not found". Discovery goes through `client.session.list`.
- * - `data.session.message.list(id)` is not an existence check: for a
- *   session that is gone it returns stale/empty state, not "unknown".
- *   Always `message.sync(id)` first (fetch), and treat an empty result as
- *   "not reusable".
- * - `context.client.session.create(...)` resolves to the session object
- *   itself — the id is at the top level (`{ id }`), not `{ data: { id } }`.
- *   Both shapes are accepted below, defensively. `client.session.list`
- *   resolves to the `{ data: [...] }` envelope; both shapes are handled.
- * - `client.session.list` params are flat (`search`, `directory`, `order`,
- *   `limit`); the server-side `parentID: null` filter is avoided here in
- *   favor of a client-side `!parentID` check.
- * - On a fresh launch `router.current()` reports `{ type: "home" }`; with a
- *   session open it reports `{ type: "session", sessionID }`.
- * - Plugin console output is not captured by OpenCode's log file. This file
- *   appends diagnostics to `<data dir>/logs/welcome.log`.
  */
 
 const WELCOME_TITLE = "Welcome"
 const LIST_LIMIT = 10
-const GREETING_TIMEOUT_MS = 12_000
+const SLOW_GREETING_MS = 15_000
 const STARTED_KEY = "__coachGreetingTuiStarted"
-
-interface MessageLike {
-  type?: string
-}
 
 interface SessionLike {
   id?: string
   title?: string
   agent?: string
   parentID?: string
+  metadata?: { coachGreeting?: string }
   location?: { directory?: string }
   time?: { updated?: number }
 }
@@ -62,21 +38,6 @@ interface SessionLike {
 interface RouterLike {
   sessionID?: string
   type?: string
-}
-
-function logWelcome(event: string, data?: Record<string, unknown>): void {
-  try {
-    const dataDir =
-      process.env["JOBSEARCH_HOME"]?.trim() || path.join(os.homedir(), ".jobsearch")
-    const dir = path.join(dataDir, "logs")
-    mkdirSync(dir, { recursive: true })
-    appendFileSync(
-      path.join(dir, "welcome.log"),
-      `${new Date().toISOString()} ${event}${data === undefined ? "" : ` ${JSON.stringify(data)}`}\n`,
-    )
-  } catch {
-    // diagnostics must never break the TUI
-  }
 }
 
 export default Plugin.define({
@@ -101,13 +62,15 @@ export default Plugin.define({
         return
       }
 
-      const messagesFor = async (id: string): Promise<MessageLike[] | undefined> => {
+      const messagesFor = async (
+        id: string,
+      ): Promise<GreetingMessage[] | undefined> => {
         try {
           await context.data.session.message.sync(id)
         } catch {
           return undefined
         }
-        return context.data.session.message.list(id) as MessageLike[] | undefined
+        return context.data.session.message.list(id) as GreetingMessage[] | undefined
       }
 
       let sessionID = ""
@@ -151,6 +114,7 @@ export default Plugin.define({
           agent: "coach",
           title: WELCOME_TITLE,
           location,
+          metadata: { coachGreeting: "tui" },
         })) as { id?: string; data?: { id?: string } } | undefined
         const newID = result?.id ?? result?.data?.id
         if (typeof newID !== "string" || newID === "") {
@@ -168,24 +132,36 @@ export default Plugin.define({
       }
 
       if (created) {
-        const greeted = await waitForGreeting(
-          () => messagesFor(sessionID),
-          GREETING_TIMEOUT_MS,
-        )
-        if (!greeted) {
-          logWelcome("greeting-timeout", { sessionID })
-          try {
-            context.ui.router.navigate({ type: "home" })
-          } catch {
-            // already home
-          }
+        try {
+          await context.client.session.synthetic({
+            sessionID,
+            text: GREETING_NUDGE,
+            description: GREETING_MENU,
+          })
+          logWelcome("tui-synthetic", { sessionID })
+        } catch (error) {
+          logWelcome("tui-synthetic-failed", { sessionID, error: String(error) })
           context.ui.toast.show({
-            message: "No llegó el saludo de bienvenida. Probá con Nueva sesión.",
+            message: "No pude iniciar el saludo. Probá con Nueva sesión.",
             variant: "warning",
             duration: 8000,
           })
+          context.ui.router.navigate({ type: "home" })
           return
         }
+        setTimeout(() => {
+          void (async () => {
+            const messages = await messagesFor(sessionID)
+            if (!hasGreeting(messages)) {
+              logWelcome("greeting-slow", { sessionID })
+              context.ui.toast.show({
+                message: "Coach está preparando el saludo. Si no aparece, escribí Hola.",
+                variant: "warning",
+                duration: 6000,
+              })
+            }
+          })()
+        }, SLOW_GREETING_MS)
       }
 
       logWelcome("navigate", { sessionID, created })

@@ -1,32 +1,45 @@
 import { Plugin } from "@opencode/plugin"
+import {
+  GREETING_MENU,
+  GREETING_NUDGE,
+  logWelcome,
+} from "../../../lib/greeting.ts"
 
 /**
  * coach-greeting (server half) — nudge fresh Coach sessions to greet.
  *
  * Reacts to `session.created` events: top-level Coach sessions in this
- * location, still empty, not greeted before. The nudge is a synthetic
- * message; the greeting itself is defined in the Coach agent contract
- * (`First contact` in `.opencode/agents/coach.md`).
- *
- * The TUI half (`tui.ts`) creates a welcome session on launch so this
- * nudge has somewhere to land before the user types anything.
+ * location, still empty, not greeted before. The TUI half sends its own nudge
+ * and marks the session, so this half is the fallback for sessions created
+ * outside the TUI.
  */
-const NUDGE =
-  "Session start — greet the user: one warm line, then a short menu (setup, search, artifacts, apply, schedule, help), then ask what they want to do. Greet in the chat language from language.md; if no language is set yet, ask for it first (bilingual EN/ES) and record it. If <data dir>/state/pending-search.json exists with items, add one line: “Quedaron N pendientes del run del <date>. ¿Los reintento?” If <data dir>/state/user-actions.json has pending actions, add one line: “Hay N acciones nuevas del reporte.” Do not start a retry or process actions without an answer."
 
 const GREETED_PREFIX = "coach-greeting/greeted/"
 
 interface SessionCreatedEvent {
   type?: string
   location?: { directory?: string }
-  data?: { sessionID?: string; agent?: string }
+  data?: {
+    sessionID?: string
+    agent?: string
+    parentID?: string
+    title?: string
+    metadata?: { coachGreeting?: string }
+  }
   durable?: { aggregateID?: string }
 }
 
 interface SessionLike {
   agent?: string
   parentID?: string
+  title?: string
+  metadata?: { coachGreeting?: string }
   location?: { directory?: string }
+}
+
+interface ContextMessage {
+  role?: string
+  type?: string
 }
 
 function matchesLocation(
@@ -39,6 +52,16 @@ function matchesLocation(
   )
 }
 
+function hasConversation(messages: readonly ContextMessage[]): boolean {
+  return messages.some(
+    (message) =>
+      message.role === "user" ||
+      message.role === "assistant" ||
+      message.type === "user" ||
+      message.type === "assistant",
+  )
+}
+
 export default Plugin.define({
   id: "coach-greeting",
   async setup(ctx) {
@@ -46,6 +69,7 @@ export default Plugin.define({
     const roots = [ctx.location.directory, ctx.location.project?.canonical].filter(
       (root): root is string => typeof root === "string" && root !== "",
     )
+    logWelcome("server-start", { roots })
     void (async () => {
       try {
         for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
@@ -55,28 +79,77 @@ export default Plugin.define({
           if (typeof sessionID !== "string") continue
 
           const key = GREETED_PREFIX + sessionID
-          if (await ctx.storage.get(key)) continue
+          if (await ctx.storage.get(key)) {
+            logWelcome("skip-storage", { sessionID })
+            continue
+          }
 
           const session = (await ctx.session.get({ sessionID })) as SessionLike
-          if (session.parentID) continue
+          const parentID = parsed.data?.parentID ?? session.parentID
+          if (parentID) {
+            logWelcome("skip-child", { sessionID })
+            continue
+          }
+
+          const metadata = session.metadata ?? parsed.data?.metadata
+          if (metadata?.coachGreeting === "tui") {
+            logWelcome("skip-tui", { sessionID })
+            continue
+          }
+          const title = session.title ?? parsed.data?.title
+          if (title === "Welcome") {
+            logWelcome("skip-welcome-title", { sessionID })
+            continue
+          }
 
           const agent = parsed.data?.agent ?? session.agent
-          if (agent !== undefined && agent !== "coach") continue
+          if (agent !== undefined && agent !== "coach") {
+            logWelcome("skip-agent", { sessionID, agent })
+            continue
+          }
           if (
             !matchesLocation(parsed.location?.directory, roots) &&
             !matchesLocation(session.location?.directory, roots)
           ) {
+            logWelcome("skip-location", {
+              sessionID,
+              event: parsed.location?.directory,
+              session: session.location?.directory,
+              roots,
+            })
             continue
           }
 
-          const messages = await ctx.session.context({ sessionID })
-          if (messages.length > 0) continue
+          const messages = (await ctx.session.context({ sessionID })) as ContextMessage[]
+          logWelcome("context", {
+            sessionID,
+            count: messages.length,
+            roles: messages.map((message) => message.role ?? message.type ?? "unknown"),
+            hasConversation: hasConversation(messages),
+          })
+          if (hasConversation(messages)) {
+            logWelcome("skip-conversation", { sessionID })
+            continue
+          }
 
           await ctx.storage.set(key, true)
-          await ctx.session.synthetic({ sessionID, text: NUDGE, description: "Session start" })
+          try {
+            await ctx.session.synthetic({
+              sessionID,
+              text: GREETING_NUDGE,
+              description: GREETING_MENU,
+            })
+            logWelcome("server-synthetic", { sessionID })
+          } catch (error) {
+            logWelcome("server-synthetic-failed", {
+              sessionID,
+              error: String(error),
+            })
+          }
         }
       } catch (error) {
         if (!controller.signal.aborted) {
+          logWelcome("server-error", { error: String(error) })
           console.error("[coach-greeting]", error)
         }
       }

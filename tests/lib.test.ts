@@ -126,7 +126,13 @@ import {
   unskipJob,
 } from "../lib/job-decisions.ts"
 import { removePendingItem } from "../lib/pending.ts"
-import { hasGreeting, isReusableWelcome, waitForGreeting } from "../lib/greeting.ts"
+import {
+  GREETING_MENU,
+  GREETING_NUDGE,
+  hasGreeting,
+  isReusableWelcome,
+  waitForGreeting,
+} from "../lib/greeting.ts"
 import { readReportServerInfo, reportServerPort } from "../lib/report-server.ts"
 
 test("buildJobSearchUrl supports a two-day window", () => {
@@ -2498,6 +2504,21 @@ test("waitForGreeting polls until the assistant message or times out", async () 
   assert.equal(greeted, true)
   const missed = await waitForGreeting(async () => [], 1, 1)
   assert.equal(missed, false)
+})
+
+test("greeting text and menu list the Coach commands", () => {
+  for (const command of [
+    "/job/setup",
+    "/job/search",
+    "/job/report",
+    "/job/tailor",
+    "/job/cover-letter",
+    "/job/outreach",
+    "/job/schedule",
+  ]) {
+    assert.ok(GREETING_MENU.includes(command))
+    assert.ok(GREETING_NUDGE.includes(command))
+  }
 })
 
 test("report server state parser validates the URL and token", () => {

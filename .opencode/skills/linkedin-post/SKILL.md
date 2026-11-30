@@ -13,6 +13,7 @@ exact text.
 ## Inputs
 
 - `<data dir>/profile.md` and the base resume for facts.
+- `.opencode/docs/writing-style.md` for positioning and omissions.
 - The story, lesson, or moment the user wants to share. The user provides it;
   never scrape the feed.
 - `<data dir>/presence/story-bank.md` if it exists, so a story already told is
@@ -100,6 +101,8 @@ exact text (Gate 3, `approval-flow.md`).
 
 - Every claim traces to `profile.md`, the resume, the story bank, or the user's
   brief. No invented metrics, roles, dates, scenes, or stories.
+- Load `writing-style`: a post is outbound. No gap list, no self-rejection, no
+  redundant clarification; strength-first.
 - One post per request. No content calendar, no scheduling, no automation.
 - No feed scraping; the user brings the story and any post context.
 - No AI vocabulary; follow `voice-rules.md`.

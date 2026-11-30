@@ -13,6 +13,7 @@ agent.
 - Job or company context (the job folder, or Coach's brief).
 - Person details only if the user provided them (name, role). Never guess.
 - `<data dir>/profile.md`; length limits in `voice-rules.md`.
+- `.opencode/docs/writing-style.md` for positioning and omissions.
 - `<data dir>/language.md` for any document-language override.
 
 ## Steps
@@ -55,6 +56,9 @@ agent.
 ## Rules
 
 - Draft-only: no sending, no connection requests, no automation.
+- Load `writing-style`: one tenure per acquisition, no gap lists, precise
+  attribution, no redundant clarification. These messages are outbound; gaps
+  stay in the internal note for Coach.
 - Never invent a person, a mutual connection, or shared history.
 - Years of experience: compute with `scripts/experience.ts` from `profile.md`;
   never hard-code a total.

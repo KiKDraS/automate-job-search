@@ -12,6 +12,7 @@ agent.
 ## Inputs
 
 - `<data dir>/profile.md`, the base resume, and `preferences.md`.
+- `.opencode/docs/writing-style.md` for positioning and omissions.
 - The user's current profile text: headline, About, experience, skills. The
   user pastes it; never scrape LinkedIn or use a browser.
 - `<data dir>/language.md` for the profile language. The profile may be in a
@@ -46,6 +47,8 @@ agent.
 ## Rules
 
 - Never invent achievements, numbers, titles, dates, or skills.
+- Load `writing-style`: the suggested copy is outbound. Strength-first, no gap
+  list, precise attribution. Gaps stay in the audit notes, not in the copy.
 - No keyword stuffing; every keyword must be backed by evidence.
 - No AI vocabulary; follow `voice-rules.md`.
 - Keep the user's real voice; the audit is a proposal, not a rewrite of who

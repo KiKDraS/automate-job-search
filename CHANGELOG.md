@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Writing style layer.** New `.opencode/docs/writing-style.md` and
+  `writing-style` skill define the drafting posture for every user-facing text:
+  strength-first outbound, no gap lists, one tenure per acquisition, precise
+  attribution, and scoped years. All text skills and agents load it;
+  `draft-review` enforces it; `check:skills` fails if a text skill or agent
+  does not reference it.
+
 ## [0.21.1] - 2026-11-30
 
 ### Fixed

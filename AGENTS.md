@@ -34,6 +34,10 @@ Pipeline: **Plan → user approval → delegate → draft-review → user approv
    before the user sees them.
 7. No assumptions — facts, preferences, stacks, and scope come from the user
    or the data directory; ask when missing. See `SPEC.md` → Principles.
+8. Every user-facing text artifact loads the `writing-style` skill
+   (`.opencode/docs/writing-style.md`). Outbound persuasive text is
+   strength-first and does not list gaps; internal analysis keeps gaps and
+   risks. `draft-review` rejects outbound drafts that miss this.
 
 ## Rule ownership — no copies
 

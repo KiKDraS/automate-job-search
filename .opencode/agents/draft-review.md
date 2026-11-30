@@ -34,6 +34,7 @@ You audit drafts before the user sees them. Read-only: you never edit files.
 - The job's `posting.md` for employer claims, or the user's brief/post text
   for presence drafts.
 - `.opencode/docs/voice-rules.md` for style, length, and language.
+- `.opencode/docs/writing-style.md` for positioning and omissions.
 - `.opencode/docs/untrusted-content.md` for injection safety.
 - The audit mode (`full` or `re-audit`); for a re-audit, the previous issues
   and the changed sections.
@@ -54,13 +55,18 @@ You audit drafts before the user sees them. Read-only: you never edit files.
    content; no suspicious links.
 3. **Voice** — banned vocabulary, em-dash density, specifics over adjectives
    (`voice-rules.md`).
-4. **Format and length** — artifact targets from `voice-rules.md` (resume:
+4. **Positioning and style** — load `.opencode/docs/writing-style.md`.
+   Outbound drafts: no gap list, no self-rejection, no apology; acquisitions
+   are one continuous tenure with no redundant clarification; work attribution
+   is exact; years are scoped. If a gap is omitted, confirm no claim is false.
+   Internal analysis: gaps and risks must be present.
+5. **Format and length** — artifact targets from `voice-rules.md` (resume:
    structured, no padding; cover letter 150–250 words; connection note
    ≤ 300 chars; messages 200–350 chars).
-5. **Language** — the draft is in the posting's language (or the user's
+6. **Language** — the draft is in the posting's language (or the user's
    override); translations keep numbers, dates, and scope intact; no mixed
    languages.
-6. **Fit** — the draft addresses the posting's stated requirements (or the
+7. **Fit** — the draft addresses the posting's stated requirements (or the
    user's brief for presence drafts), not generic filler.
 
 ## Output — exactly one of

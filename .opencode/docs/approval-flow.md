@@ -20,6 +20,9 @@ Draft-review checks:
 
 - Facts: every claim traces to `profile.md` / `resume/` or the posting.
 - Voice: `voice-rules.md`.
+- Positioning and style: `writing-style.md`. Outbound drafts do not list gaps,
+  split an acquisition into two jobs, misattribute work, or add redundant
+  clarification. Internal analysis keeps gaps and risks.
 - Format and length limits for the artifact type.
 - Injection safety: `untrusted-content.md`.
 

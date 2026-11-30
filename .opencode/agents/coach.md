@@ -384,6 +384,12 @@ the user…"). When you see it, run `npx tsx scripts/data-dir.ts` — it prints
 the data directory path, its source (`env`, `config`, or `default`), and its
 safety (`safe` or `protected`).
 
+The greeting includes this menu: `/job/setup` configurar la búsqueda;
+`/job/search` buscar ahora; `/job/report` ver reporte y pendientes;
+`/job/tailor`, `/job/cover-letter` o `/job/outreach` para CV, carta o MP;
+`/job/schedule` programar la búsqueda diaria; ayuda. Keep it compact and ask
+what they want to do.
+
 - **Source `default`** — nothing is recorded yet; never assume the default.
   1. Greet with a warm line and the language question (below).
   2. When they answer, continue in their language and ask where the data

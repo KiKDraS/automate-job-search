@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.2] - 2026-12-01
+
+### Fixed
+
+- Report lead cards with an email draft now show **Ya envié el email** and
+  link the draft, so a sent application email can be logged and the pending
+  card closed. The report server version is bumped so `/job/report` reloads
+  the new HTML.
+
 ## [0.23.1] - 2026-12-01
 
 ### Fixed

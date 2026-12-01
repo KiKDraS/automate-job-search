@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-01
+
 ### Fixed
 
 - Artifact Writer can run `scripts/mailto.ts`, so application-email drafts

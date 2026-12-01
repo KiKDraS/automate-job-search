@@ -24,6 +24,9 @@ permissions:
   - action: shell
     resource: "npx tsx scripts/experience.ts *"
     effect: allow
+  - action: shell
+    resource: "npx tsx scripts/mailto.ts *"
+    effect: allow
   - action: edit
     resource: "*"
     effect: deny

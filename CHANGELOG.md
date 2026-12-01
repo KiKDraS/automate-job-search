@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Artifact Writer can run `scripts/mailto.ts`, so application-email drafts
+  produce the handoff link with the script instead of reproducing it by hand.
+
 ## [0.23.0] - 2026-12-01
 
 ### Added

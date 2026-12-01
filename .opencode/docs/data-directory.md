@@ -17,6 +17,11 @@ means the user has not chosen yet: first contact asks (language first, then the
 location) and records the answer — including the default — via
 `jobsearch_set_data_dir`.
 
+`npx tsx scripts/data-dir.ts --setup` also reports setup readiness:
+`ready`, `needs-language`, or `needs-setup`, plus whether `language.md`,
+`profile.md`, and `preferences.md` exist. First contact uses it to lead with
+setup on a first run instead of guessing.
+
 The canonical implementation is `lib/data-dir.ts`. Scripts and skills use it;
 never hand-build the path.
 

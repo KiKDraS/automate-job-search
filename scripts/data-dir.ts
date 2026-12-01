@@ -4,11 +4,14 @@
  *
  * Usage:
  *   npx tsx scripts/data-dir.ts
+ *   npx tsx scripts/data-dir.ts --setup
  *   npx tsx scripts/data-dir.ts --path <path>
  *   npx tsx scripts/data-dir.ts migrate --to <path> [--force]
  *
  * `env` and `config` mean the user chose the location; `default` means
- * nothing is recorded yet — first contact asks, never assumes.
+ * nothing is recorded yet — first contact asks, never assumes. `--setup` also
+ * reports whether language.md, profile.md, and preferences.md exist, so first
+ * contact can lead with setup instead of guessing.
  */
 import os from "node:os"
 import path from "node:path"
@@ -18,6 +21,7 @@ import {
   writeDataDirConfig,
 } from "../lib/data-dir.ts"
 import { isInsidePath, protectedPathReason } from "../lib/runtime.ts"
+import { inspectSetup, setupReadiness } from "../lib/setup.ts"
 import { fail } from "./args.ts"
 
 const SCRIPT = "data-dir"
@@ -78,12 +82,21 @@ async function main(): Promise<void> {
     printSafety(dir)
     return
   }
-  if (command !== "") fail(SCRIPT, `unknown command ${command} (usage: [--path <path>] | migrate --to <path>)`)
+  if (command !== "" && command !== "--setup") {
+    fail(SCRIPT, `unknown command ${command} (usage: [--setup] | [--path <path>] | migrate --to <path>)`)
+  }
 
   const { dir, source } = resolveDataDirWithSource()
   console.log(dir)
   console.log(`source: ${source}`)
   printSafety(dir)
+  if (command === "--setup") {
+    const signals = await inspectSetup(dir)
+    console.log(`setup: ${setupReadiness(signals)}`)
+    console.log(`language: ${signals.language ? "yes" : "no"}`)
+    console.log(`profile: ${signals.profile ? "yes" : "no"}`)
+    console.log(`preferences: ${signals.preferences ? "yes" : "no"}`)
+  }
 }
 
 await main()

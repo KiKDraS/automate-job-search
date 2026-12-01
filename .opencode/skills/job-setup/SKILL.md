@@ -20,8 +20,10 @@ reads. Keep it to one batch of questions at a time.
 
 ### 1. Data folder and existing setup
 
-Run `npx tsx scripts/data-dir.ts` first — it prints the path, its source, and
-`safety` (`safe` or `protected`). If the source is `env` or `config`, the user
+Run `npx tsx scripts/data-dir.ts --setup` first — it prints the path, its
+source, `safety` (`safe` or `protected`), and setup readiness (`ready`,
+`needs-language`, or `needs-setup`) from `language.md`, `profile.md`, and
+`preferences.md`. If the source is `env` or `config`, the user
 already chose: confirm the path in one line, and change it only if they want
 (then call `jobsearch_set_data_dir` with the new absolute path). If the source
 is `default`, ask: "Where should I keep your job-search data?" Default:

@@ -2,21 +2,47 @@
  * Welcome-session helpers shared by the coach-greeting plugins and tests.
  *
  * The TUI sends the synthetic greeting itself and navigates immediately; the
- * menu description is visible even before the model answers. The server half
- * remains the fallback for sessions created outside the TUI.
+ * menu description is visible even before the model answers. A reused Welcome
+ * session gets a refresh nudge so the selectable menu is available again. The
+ * server half remains the fallback for sessions created outside the TUI.
  */
 import { appendFileSync, mkdirSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
 export const GREETING_MENU =
-  "Coach puede: /job/setup configurar · /job/search buscar ahora · /job/report reporte y pendientes · /job/tailor, /job/cover-letter o /job/outreach para CV, carta o MP · /job/schedule búsqueda diaria · ayuda."
+  "Elegí en el menú: configurar mi búsqueda · buscar empleos · ver reporte y pendientes · preparar CV, carta o mensaje · programar la búsqueda diaria. También podés escribir /job."
 
 export const GREETING_NUDGE =
-  "Session start — greet the user in the chat language. Include one warm line, then this menu with the exact commands, then ask what they want to do: /job/setup configurar la búsqueda; /job/search buscar ahora; /job/report ver reporte y pendientes; /job/tailor, /job/cover-letter o /job/outreach para CV, carta o MP; /job/schedule programar la búsqueda diaria; ayuda. If <data dir>/language.md is missing, ask for the chat language first. If <data dir>/state/pending-search.json has items, add one line: “Quedaron N pendientes del run del <date>. ¿Los reintento?” If <data dir>/state/user-actions.json has pending actions, add one line: “Hay N acciones nuevas del reporte.” Do not start a retry or process actions without an answer."
+  "Session start — greet the user in the chat language. Run `npx tsx scripts/data-dir.ts --setup` and follow the First contact flow in your agent contract. Present the menu with the `question` tool; the answer is the user's instruction, so execute that flow now. Never answer with only a list of commands."
+
+export const GREETING_REFRESH =
+  "Session start — the user returned to the Welcome session. Do not repeat the greeting. Run `npx tsx scripts/data-dir.ts --setup`, follow the First contact flow, and show the menu with the `question` tool. Execute the chosen option."
+
+export interface GreetingPart {
+  type?: string
+  tool?: string
+  state?: { status?: string }
+}
 
 export interface GreetingMessage {
   type?: string
+  tool?: string
+  state?: { status?: string }
+  content?: readonly GreetingPart[]
+  parts?: readonly GreetingPart[]
+}
+
+function partsOf(message: GreetingMessage): readonly GreetingPart[] {
+  return message.content ?? message.parts ?? []
+}
+
+function isAnsweredQuestion(part: GreetingPart): boolean {
+  return (
+    part.type === "tool" &&
+    part.tool === "question" &&
+    part.state?.status === "completed"
+  )
 }
 
 export function hasGreeting(messages: readonly GreetingMessage[] | undefined): boolean {
@@ -27,10 +53,20 @@ export function hasUserMessage(messages: readonly GreetingMessage[] | undefined)
   return Array.isArray(messages) && messages.some((message) => message.type === "user")
 }
 
+/** true when the user already answered a menu question in this session */
+export function hasAnsweredQuestion(
+  messages: readonly GreetingMessage[] | undefined,
+): boolean {
+  if (!Array.isArray(messages)) return false
+  return messages.some(
+    (message) => isAnsweredQuestion(message) || partsOf(message).some(isAnsweredQuestion),
+  )
+}
+
 export function isReusableWelcome(
   messages: readonly GreetingMessage[] | undefined,
 ): boolean {
-  return hasGreeting(messages) && !hasUserMessage(messages)
+  return hasGreeting(messages) && !hasUserMessage(messages) && !hasAnsweredQuestion(messages)
 }
 
 /** Append a diagnostic line to <data dir>/logs/welcome.log. Never throws. */

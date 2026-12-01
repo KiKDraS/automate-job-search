@@ -129,10 +129,13 @@ import { removePendingItem } from "../lib/pending.ts"
 import {
   GREETING_MENU,
   GREETING_NUDGE,
+  GREETING_REFRESH,
+  hasAnsweredQuestion,
   hasGreeting,
   isReusableWelcome,
   waitForGreeting,
 } from "../lib/greeting.ts"
+import { inspectSetup, setupReadiness } from "../lib/setup.ts"
 import { readReportServerInfo, reportServerPort } from "../lib/report-server.ts"
 
 test("buildJobSearchUrl supports a two-day window", () => {
@@ -2487,12 +2490,36 @@ test("removePendingItem removes the matching card and keeps the rest", async () 
   }
 })
 
-test("welcome helpers require a greeting and no user message", () => {
+test("welcome helpers require a greeting, no user message, and no answered menu", () => {
   assert.equal(hasGreeting([{ type: "synthetic" }]), false)
   assert.equal(hasGreeting([{ type: "assistant" }]), true)
   assert.equal(isReusableWelcome([{ type: "assistant" }]), true)
   assert.equal(isReusableWelcome([{ type: "assistant" }, { type: "user" }]), false)
   assert.equal(isReusableWelcome([]), false)
+
+  const pending = [
+    {
+      type: "assistant",
+      content: [{ type: "tool", tool: "question", state: { status: "running" } }],
+    },
+  ]
+  assert.equal(hasAnsweredQuestion(pending), false)
+  assert.equal(isReusableWelcome(pending), true)
+
+  const answered = [
+    {
+      type: "assistant",
+      content: [{ type: "tool", tool: "question", state: { status: "completed" } }],
+    },
+  ]
+  assert.equal(hasAnsweredQuestion(answered), true)
+  assert.equal(isReusableWelcome(answered), false)
+  assert.equal(
+    hasAnsweredQuestion([
+      { type: "tool", tool: "question", state: { status: "completed" } },
+    ]),
+    true,
+  )
 })
 
 test("waitForGreeting polls until the assistant message or times out", async () => {
@@ -2506,18 +2533,56 @@ test("waitForGreeting polls until the assistant message or times out", async () 
   assert.equal(missed, false)
 })
 
-test("greeting text and menu list the Coach commands", () => {
-  for (const command of [
-    "/job/setup",
-    "/job/search",
-    "/job/report",
-    "/job/tailor",
-    "/job/cover-letter",
-    "/job/outreach",
-    "/job/schedule",
-  ]) {
-    assert.ok(GREETING_MENU.includes(command))
-    assert.ok(GREETING_NUDGE.includes(command))
+test("greeting text points at the interactive first contact flow", () => {
+  assert.ok(GREETING_MENU.includes("configurar mi búsqueda"))
+  assert.ok(GREETING_MENU.includes("/job"))
+  for (const text of [GREETING_NUDGE, GREETING_REFRESH]) {
+    assert.ok(text.includes("`question`"))
+    assert.ok(text.includes("data-dir.ts --setup"))
+    assert.ok(text.includes("First contact"))
+  }
+  assert.ok(GREETING_REFRESH.includes("Do not repeat the greeting"))
+})
+
+test("setup readiness leads with setup, language, or the menu", () => {
+  assert.equal(
+    setupReadiness({ language: false, profile: false, preferences: false }),
+    "needs-setup",
+  )
+  assert.equal(
+    setupReadiness({ language: true, profile: false, preferences: true }),
+    "needs-setup",
+  )
+  assert.equal(
+    setupReadiness({ language: false, profile: true, preferences: true }),
+    "needs-language",
+  )
+  assert.equal(
+    setupReadiness({ language: true, profile: true, preferences: true }),
+    "ready",
+  )
+})
+
+test("inspectSetup reads the three setup files and ignores empty ones", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "jobsearch-setup-"))
+  try {
+    assert.deepEqual(await inspectSetup(dir), {
+      language: false,
+      profile: false,
+      preferences: false,
+    })
+    writeFileSync(path.join(dir, "language.md"), "# Language\n")
+    writeFileSync(path.join(dir, "profile.md"), "")
+    writeFileSync(path.join(dir, "preferences.md"), "# Job Preferences\n")
+    assert.deepEqual(await inspectSetup(dir), {
+      language: true,
+      profile: false,
+      preferences: true,
+    })
+    writeFileSync(path.join(dir, "profile.md"), "# Profile\n")
+    assert.equal(setupReadiness(await inspectSetup(dir)), "ready")
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })
 

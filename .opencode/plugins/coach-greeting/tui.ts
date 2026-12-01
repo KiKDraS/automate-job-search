@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin/tui"
 import {
   GREETING_MENU,
   GREETING_NUDGE,
+  GREETING_REFRESH,
   hasGreeting,
   isReusableWelcome,
   logWelcome,
@@ -12,9 +13,11 @@ import {
  * coach-greeting (TUI half) — land the user in a greeted Coach session.
  *
  * On TUI start: reuse a greeted Welcome session, or create one, send the
- * synthetic nudge from the TUI itself, and navigate immediately. The notice
- * description shows the Coach menu even if the model is slow. The server half
- * remains a fallback for sessions created outside the TUI.
+ * synthetic nudge from the TUI itself, and navigate immediately. A reused
+ * session gets a refresh nudge unless a question form is still open, so the
+ * selectable menu is always available. The notice description shows the Coach
+ * menu even if the model is slow. The server half remains a fallback for
+ * sessions created outside the TUI.
  *
  * Runs once per TUI process. Failures are caught and logged; the TUI must
  * never break because of this plugin.
@@ -162,6 +165,29 @@ export default Plugin.define({
             }
           })()
         }, SLOW_GREETING_MS)
+      } else {
+        let pendingForm = false
+        try {
+          await context.data.session.form.sync(sessionID, location)
+          const forms = context.data.session.form.list(sessionID, location)
+          pendingForm = Array.isArray(forms) && forms.length > 0
+        } catch {
+          // older client without forms: refresh the menu
+        }
+        if (pendingForm) {
+          logWelcome("tui-form-pending", { sessionID })
+        } else {
+          try {
+            await context.client.session.synthetic({
+              sessionID,
+              text: GREETING_REFRESH,
+              description: GREETING_MENU,
+            })
+            logWelcome("tui-refresh", { sessionID })
+          } catch (error) {
+            logWelcome("tui-refresh-failed", { sessionID, error: String(error) })
+          }
+        }
       }
 
       logWelcome("navigate", { sessionID, created })

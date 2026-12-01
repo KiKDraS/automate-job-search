@@ -74,20 +74,23 @@ npm run doctor
 ```
 
 Then open OpenCode in the project and start a session — Coach is the default
-agent and greets you automatically. First time, run `/job/setup`; it walks you
-through your resume, preferences, and work history. The first search opens a
-browser window — log into LinkedIn there, once.
+agent and greets you with a selectable menu. First time, choose **Configurar
+mi búsqueda**; it walks you through your resume, preferences, and work
+history. The first search opens a browser window — log into LinkedIn there,
+once.
 
 ## Using Coach
 
 Coach is the only agent you talk to. It plans, delegates, and brings back the
 result; you never need to address a subagent directly.
 
-1. **First run.** Start OpenCode in the project. Coach greets you, asks your
-   chat language and where to keep personal data, then runs `/job/setup`:
-   resume, target roles, preferences, the stack you actually use, application
-   answers, and — at the end — whether to enable the daily search. It shows
-   the profile for approval before any search uses it.
+1. **First run.** Start OpenCode in the project. Coach greets you and shows a
+   selectable menu. On a first run it asks your chat language and where to
+   keep personal data, then leads with setup: resume, target roles,
+   preferences, the stack you actually use, application answers, and — at the
+   end — whether to enable the daily search. It shows the profile for approval
+   before any search uses it. Later launches offer search, report, artifacts,
+   apply, presence, and schedule in the same menu.
 2. **Search.** `/job/search` looks at LinkedIn postings from the last 48 hours
    and, in the same round, scans the feed for hiring posts. Discovery uses
    LinkedIn's guest jobs API, so the signed-in salary filter cannot narrow the

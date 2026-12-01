@@ -50,11 +50,27 @@ out — on OpenCode's free models, with no subscription required.
   log-application, application-email, profile-audit, linkedin-post,
   linkedin-comment; craft skills no-ai-slop and write-root-readme
   (`.opencode/skills/`)
-- **Plugins** — coach-greeting (server + TUI halves): greets on launch
+- **Plugins** — coach-greeting (server + TUI halves): opens the Welcome
+  session and refreshes the interactive menu on launch
   (`.opencode/plugins/coach-greeting/`)
 - **Helpers** — deterministic wrappers over `lib/` (`scripts/`)
 - **Data directory** — `~/.jobsearch` or `JOBSEARCH_HOME`
   (`.opencode/docs/data-directory.md`)
+
+## Welcome and first run
+
+A launch lands in a `Welcome` session where Coach greets the user and offers a
+selectable menu. Choosing an option starts that flow; the menu is not a list
+of commands to copy. On a first run (`profile.md` or `preferences.md` missing),
+Coach asks the chat language if it is missing, records the data-directory
+choice if it is not recorded yet, and leads with setup (`job-setup`).
+Returning users get search, report and pending items, artifacts, apply,
+presence, and schedule. If the client cannot show the interactive menu, the
+same options appear as a short numbered list; the `/job` commands remain
+valid.
+
+The flow lives in `coach.md` → "First contact". `npm run check:skills` fails
+if the menu, the first-run branch, or this section is removed.
 
 ## Scope
 
@@ -65,9 +81,9 @@ saved jobs scored Medium or High (LinkedIn Easy Apply, Greenhouse, Lever, and
 any readable generic form via `apply-form`), scheduled daily search with a
 local OS scheduler (configurable time, interval, model, feed scan, and
 notifications) and an action report for human-only steps, with a consolidated
-log in `applications.md`, launch greeting, attention layer (profile audit, post
-drafts, comment drafts, and publishing a post the user approved — no
-autonomous publishing).
+log in `applications.md`, an interactive welcome with a selectable menu and
+first-run setup guidance, attention layer (profile audit, post drafts, comment
+drafts, and publishing a post the user approved — no autonomous publishing).
 
 **Deferred:**
 

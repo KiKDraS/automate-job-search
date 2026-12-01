@@ -8,6 +8,8 @@
  *   - missing `.opencode/docs/*.md` file referenced from AGENTS.md or .opencode
  *   - missing skill-local `assets/` or `references/` file
  *   - a text-producing skill or agent missing the `writing-style.md` reference
+ *   - the welcome/first-run contract missing from SPEC.md, coach.md,
+ *     lib/greeting.ts, lib/setup.ts, scripts/data-dir.ts, or the TUI plugin
  *
  * Warnings (exit 0):
  *   - description over the token-economy budget (~40 words)
@@ -33,6 +35,51 @@ const TEXT_SKILLS = new Set([
   "writing-style",
 ])
 const TEXT_AGENTS = ["artifact-writer.md", "coach.md", "draft-review.md", "presence-coach.md"]
+
+const WELCOME_CONTRACT = [
+  {
+    file: "lib/greeting.ts",
+    anchors: [
+      "GREETING_MENU",
+      "GREETING_NUDGE",
+      "GREETING_REFRESH",
+      "`question`",
+      "data-dir.ts --setup",
+      "First contact",
+    ],
+  },
+  {
+    file: ".opencode/plugins/coach-greeting/tui.ts",
+    anchors: ["GREETING_MENU", "GREETING_NUDGE", "GREETING_REFRESH", "isReusableWelcome"],
+  },
+  {
+    file: ".opencode/agents/coach.md",
+    anchors: [
+      "## First contact",
+      "`question`",
+      "profile.md",
+      "preferences.md",
+      "needs-setup",
+      "needs-language",
+    ],
+  },
+  {
+    file: "SPEC.md",
+    anchors: ["## Welcome and first run", "selectable menu", "job-setup", "first run"],
+  },
+  {
+    file: ".opencode/skills/job-setup/SKILL.md",
+    anchors: ["data-dir.ts --setup", "setup readiness"],
+  },
+  {
+    file: "scripts/data-dir.ts",
+    anchors: ["--setup", "setupReadiness"],
+  },
+  {
+    file: "lib/setup.ts",
+    anchors: ["setupReadiness", "inspectSetup"],
+  },
+]
 
 function extractFrontmatter(source: string): string | null {
   if (!source.startsWith("---\n") && !source.startsWith("---\r\n")) {
@@ -173,6 +220,22 @@ async function main(): Promise<void> {
         await fs.access(path.resolve(ROOT, ref))
       } catch {
         problems.push(`${path.relative(ROOT, file)}: references \`${ref}\` but it is missing`)
+      }
+    }
+  }
+
+  // ---- welcome contract ----
+  for (const entry of WELCOME_CONTRACT) {
+    let source: string
+    try {
+      source = await fs.readFile(path.resolve(ROOT, entry.file), "utf8")
+    } catch {
+      problems.push(`${entry.file}: missing (welcome contract)`)
+      continue
+    }
+    for (const anchor of entry.anchors) {
+      if (!source.includes(anchor)) {
+        problems.push(`${entry.file}: welcome contract is missing \`${anchor}\``)
       }
     }
   }

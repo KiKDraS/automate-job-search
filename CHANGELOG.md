@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Welcome session is interactive: Coach presents a selectable menu with
+  the `question` tool and executes the chosen flow. First runs detect missing
+  `profile.md` or `preferences.md` and lead with setup; returning users get
+  search, report, artifacts, apply, presence, and schedule. The TUI refreshes
+  the menu when it reuses the Welcome session, and `check:skills` fails if the
+  contract disappears from `SPEC.md`, `coach.md`, or `lib/greeting.ts`.
+
 ## [0.22.0] - 2026-11-30
 
 ### Added

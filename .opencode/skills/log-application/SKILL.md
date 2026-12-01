@@ -20,7 +20,10 @@ anything and never talks to an ATS.
 1. Find the job folder by company and role. If it does not exist, save the
    posting first (`job-search` / `save-posting.ts`). If the posting is gone,
    create a minimal `posting.md` with the role, company, URL, and
-   `Saved: <date>`; never invent a posting body.
+   `Saved: <date>`; never invent a posting body. For an application email sent
+   to a feed lead, save the lead's post as a job folder first: `apply-log.ts`
+   needs a `posting.md`, and the `applications.md` row lets `actions.ts sent`
+   close the report card.
 2. Ask only for what is missing: date, method, and confirmation. If the user
    has no confirmation text, use `User reported manual submission on <date>`
    and say so in the record.

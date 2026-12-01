@@ -200,7 +200,8 @@ function actionTypes(card: ReportCard): string[] {
   if (card.kind === "email") return ["mark_sent", "dismiss", "note"]
   if (card.kind === "form") return ["mark_sent", "retry", "dismiss", "note"]
   if (card.kind === "lead") {
-    const types = ["apply", "dismiss"]
+    const types = card.emailDraft === undefined ? [] : ["mark_sent"]
+    types.push("apply", "dismiss")
     if (card.cv === undefined) types.push("draft_cv")
     if (card.message === undefined) types.push("draft_mp")
     types.push("note")
@@ -213,6 +214,7 @@ function actionLabel(card: ReportCard, type: string): string {
   if (type === "mark_sent") {
     if (card.kind === "form") return "Ya envié el formulario"
     if (card.kind === "email") return "Ya envié el email"
+    if (card.kind === "lead" && card.emailDraft !== undefined) return "Ya envié el email"
     return "Ya lo envié"
   }
   if (type === "dismiss") {
@@ -407,12 +409,16 @@ function renderLead(
           mappedHref(card.message.href, options),
           "borrador listo",
         )} <span class="muted">(no enviado)</span>`
-  const email =
-    card.emailAddress !== undefined
-      ? `${escapeHtml(card.emailAddress)} ${copyTextButton(card.emailAddress, "Copiar")}`
-      : card.emailDraft === undefined
-        ? "no disponible"
-        : link(mappedHref(card.emailDraft.href, options), "borrador listo")
+  const emailParts: string[] = []
+  if (card.emailAddress !== undefined) {
+    emailParts.push(
+      `${escapeHtml(card.emailAddress)} ${copyTextButton(card.emailAddress, "Copiar")}`,
+    )
+  }
+  if (card.emailDraft !== undefined) {
+    emailParts.push(link(mappedHref(card.emailDraft.href, options), "borrador listo"))
+  }
+  const email = emailParts.length === 0 ? "no disponible" : emailParts.join(" · ")
   const message =
     card.message?.text === undefined
       ? ""

@@ -2640,6 +2640,7 @@ test("buildReportHtml renders report actions and company toggles", () => {
   assert.ok(staticHtml.includes('data-action="dismiss"'))
   assert.ok(staticHtml.includes('data-action="draft_mp"'))
   assert.ok(!staticHtml.includes('data-action="skip"'))
+  assert.ok(!staticHtml.includes('data-action="mark_sent"'))
   assert.ok(staticHtml.includes('data-company-pref="yes"'))
   assert.ok(staticHtml.includes("window.__REPORT_API__ = null"))
 
@@ -2655,6 +2656,40 @@ test("buildReportHtml renders report actions and company toggles", () => {
   })
   assert.ok(interactiveHtml.includes('"actionsUrl":"/api/actions?token=abc"'))
   assert.ok(interactiveHtml.includes("Modo interactivo"))
+})
+
+test("buildReportHtml shows the sent button for a lead with an email draft", () => {
+  const cards: ReportCard[] = [
+    {
+      kind: "lead",
+      item: {
+        company: "QPH",
+        role: "Desarrollador Frontend con IA Generativa",
+        url: "mailto:anngie.sanchez@qph.com.ec",
+        stage: "lead",
+        action: "Revisá el email y enviálo.",
+        jobFolder: "feed/2026-12-01-qph-desarrollador-frontend-con-ia-generativa.md",
+      },
+      applyUrl:
+        "https://www.linkedin.com/feed/update/urn:li:groupPost:13927947-7533549747320766464/",
+      emailAddress: "anngie.sanchez@qph.com.ec",
+      mpRequested: false,
+      leadPath: "feed/2026-12-01-qph-desarrollador-frontend-con-ia-generativa.md",
+      emailDraft: {
+        path: "feed/2026-12-01-qph-desarrollador-frontend-con-ia-generativa-email.md",
+        href: "../feed/2026-12-01-qph-desarrollador-frontend-con-ia-generativa-email.md",
+      },
+    },
+  ]
+  const html = buildReportHtml({
+    date: "2026-12-01",
+    markdown: "# Run\n",
+    cards,
+  })
+  assert.ok(html.includes('data-action="mark_sent"'))
+  assert.ok(html.includes("Ya envié el email"))
+  assert.ok(html.includes("borrador listo"))
+  assert.ok(html.includes("qph-desarrollador-frontend-con-ia-generativa-email.md"))
 })
 
 test("buildReportHtml maps attachments and footer files through fileUrl", () => {

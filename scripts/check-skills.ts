@@ -112,6 +112,8 @@ const SEARCH_CONTRACT = [
       "150 cards",
       "5 full postings",
       "deferred",
+      "--start 10",
+      "--start 20",
     ],
   },
   {
@@ -127,6 +129,10 @@ const SEARCH_CONTRACT = [
   {
     file: ".opencode/docs/fit-scoring.md",
     anchors: ["## Role shape", "client-facing"],
+  },
+  {
+    file: "lib/linkedin-url.ts",
+    anchors: ["GUEST_PAGE_SIZE = 10", "isValidGuestStart"],
   },
   {
     file: "SPEC.md",

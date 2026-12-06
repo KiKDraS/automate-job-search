@@ -77,6 +77,8 @@ import { detectAts } from "../lib/ats.ts"
 import {
   buildJobSearchUrl,
   buildGuestSearchUrl,
+  GUEST_PAGE_SIZE,
+  isValidGuestStart,
   jobIdFromUrl,
   normalizeJobUrl,
   normalizeUrl,
@@ -255,7 +257,7 @@ test("buildGuestSearchUrl uses the guest endpoint without a salary filter", () =
       postedWithin: "24h",
       workMode: "remote",
       sortRecent: true,
-      start: 25,
+      start: 10,
     }),
   )
   assert.equal(
@@ -267,10 +269,24 @@ test("buildGuestSearchUrl uses the guest endpoint without a salary filter", () =
   assert.equal(url.searchParams.get("f_TPR"), "r86400")
   assert.equal(url.searchParams.get("f_WT"), "2")
   assert.equal(url.searchParams.get("sortBy"), "DD")
-  assert.equal(url.searchParams.get("start"), "25")
+  assert.equal(url.searchParams.get("start"), "10")
   assert.equal(url.searchParams.get("f_SAL"), null)
   const first = new URL(buildGuestSearchUrl({ keywords: "react", start: 0 }))
   assert.equal(first.searchParams.get("start"), null)
+})
+
+test("guest pagination accepts offsets in steps of 10", () => {
+  assert.equal(GUEST_PAGE_SIZE, 10)
+  for (const start of [0, 10, 20, 30]) {
+    assert.equal(isValidGuestStart(start), true)
+  }
+  for (const start of [15, 25, -10, 2.5, Number.NaN]) {
+    assert.equal(isValidGuestStart(start), false)
+  }
+  const second = new URL(buildGuestSearchUrl({ keywords: "react", start: 10 }))
+  assert.equal(second.searchParams.get("start"), "10")
+  const third = new URL(buildGuestSearchUrl({ keywords: "react", start: 20 }))
+  assert.equal(third.searchParams.get("start"), "20")
 })
 
 test("jobIdFromUrl handles view URLs, collections URLs and non-LinkedIn input", () => {
@@ -2753,6 +2769,9 @@ test("buildSearchPlan enumerates every enabled family from preferences", () => {
   assert.equal(plan.workMode, "remote")
   assert.deepEqual(plan.job, JOB_BUDGET)
   assert.deepEqual(plan.feed, FEED_BUDGET)
+  assert.equal(JOB_BUDGET.pageSize, 10)
+  assert.equal(Object.hasOwn(JOB_BUDGET, "maxPagesPerFamily"), false)
+  assert.equal(Object.hasOwn(FEED_BUDGET, "depthScrollsPerFamily"), false)
 })
 
 test("buildSearchPlan adapts to a data profile", () => {

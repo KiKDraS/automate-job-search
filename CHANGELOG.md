@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-06
+
 ### Added
 
 - Search plan lanes: profile terms are grouped into core, adjacent, and
@@ -21,12 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Job search opens up to **8** postings; the rest are queued as `deferred`.
-  The 72 h window comes from the runner, not a hard-coded 48 h.
+  The run window comes from the runner, not a hard-coded 48 h.
 - Remote-only checks the posting body; hybrid/on-site cards are `offMode`.
   Remote-only also collapses city variants by company+title.
 - Stack check reads Spanish sections (`Experiencia y conocimientos`,
   `Requisitos`, `Se valorará`) and reports `stackUnverified`; High is allowed
-  only after a manual stack read.
+  only after a manual stack read. `mentionedNotInStack` lists context gaps.
 - Posting extraction uses a unique `posting-<id>.txt` per job, one at a time,
   and requires the full `innerText`; short bodies warn.
 - Feed uses the same lanes and run window; Low emails stay in history only.

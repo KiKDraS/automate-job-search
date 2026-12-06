@@ -60,7 +60,8 @@ runs; do not hard-code a technology or a country.
 For each lane, build one query:
 
 - `<lane.query> <workMode> <location>`, omitting `location` when it is
-  `Remote` (avoid "remote Remote").
+  `Remote` (avoid "remote Remote") and omitting `workMode` when it is
+  `not stated`.
 - If the post language is Spanish, the Spanish alias is the fallback. If it is
   English, the English query is primary.
 - If the lane yields fewer than 3 matched genuine hiring posts, run its first

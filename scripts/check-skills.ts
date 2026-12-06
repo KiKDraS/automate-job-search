@@ -88,6 +88,7 @@ const SEARCH_CONTRACT = [
     file: ".opencode/agents/coach.md",
     anchors: [
       "two separate rounds",
+      "every enabled family",
       "Never load both skills in one delegation",
       "Run both rounds before auto-apply",
       "deferred",
@@ -99,19 +100,45 @@ const SEARCH_CONTRACT = [
       "one browser phase per delegation",
       "exactly one of `job-search` or `feed-search`",
       "`## Budget`",
+      "all families",
     ],
   },
   {
     file: ".opencode/skills/job-search/SKILL.md",
-    anchors: ["## Budget", "150 unique", "5 full postings", "deferred"],
+    anchors: [
+      "## Budget",
+      "Search every family",
+      "10 cards per family",
+      "150 cards",
+      "5 full postings",
+      "deferred",
+    ],
   },
   {
     file: ".opencode/skills/feed-search/SKILL.md",
-    anchors: ["## Budget", "10 scrolls", "10 leads", "2 linked job postings"],
+    anchors: [
+      "## Budget",
+      "Search every family",
+      "90 posts",
+      "10 leads",
+      "2 linked job postings",
+    ],
+  },
+  {
+    file: ".opencode/docs/fit-scoring.md",
+    anchors: ["## Role shape", "client-facing"],
   },
   {
     file: "SPEC.md",
-    anchors: ["Two-phase search"],
+    anchors: ["Two-phase search", "Profile-adaptive search"],
+  },
+  {
+    file: "lib/search-plan.ts",
+    anchors: ["buildSearchPlan", "JOB_BUDGET", "FEED_BUDGET", "families"],
+  },
+  {
+    file: "scripts/search-plan.ts",
+    anchors: ["buildSearchPlan"],
   },
 ]
 

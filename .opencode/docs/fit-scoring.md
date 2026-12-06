@@ -25,6 +25,15 @@ Score each dimension strong / partial / weak:
 | Compensation | Meets or exceeds target, or not stated | Clearly below target when stated |
 | Constraints | No conflicts (visa, travel, schedule) | Violates a stated hard constraint |
 
+## Role shape
+
+Role match is function, not title. Separate product engineering from
+client-facing consulting, implementation, solutions engineering, and
+forward-deployed work. If the day-to-day is customer delivery and the profile
+has no client-facing or consulting evidence, Role match is weak and the
+verdict is Low unless `preferences.md` targets that family. A stack overlap
+(React, TypeScript) does not make a consulting role a product role.
+
 ## Stack check
 
 The check compares the posting's required and optional technologies with the

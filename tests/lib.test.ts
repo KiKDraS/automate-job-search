@@ -137,6 +137,12 @@ import {
 } from "../lib/greeting.ts"
 import { inspectSetup, setupReadiness } from "../lib/setup.ts"
 import { readReportServerInfo, reportServerPort } from "../lib/report-server.ts"
+import {
+  buildSearchPlan,
+  FEED_BUDGET,
+  JOB_BUDGET,
+  MAX_SEARCH_FAMILIES,
+} from "../lib/search-plan.ts"
 
 test("buildJobSearchUrl supports a two-day window", () => {
   const url = new URL(
@@ -2720,4 +2726,73 @@ test("buildReportHtml maps attachments and footer files through fileUrl", () => 
   assert.ok(html.includes('href="/api/file?path=../resume/base.pdf"'))
   assert.ok(html.includes('href="/api/file?path=reports/2026-11-27.md"'))
   assert.ok(html.includes('href="/api/file?path=state/pending-search.json"'))
+})
+
+test("buildSearchPlan enumerates every enabled family from preferences", () => {
+  const plan = buildSearchPlan(`# Job Preferences
+
+- Target roles: Front-End Developer / Desarrollador Front-End; Web Developer / Desarrollador Web; React Developer / Desarrollador React; JavaScript Developer / Desarrollador JavaScript; TypeScript Developer / Desarrollador TypeScript; Profesor/a de Programación; Docente de Desarrollo Web; Instructor de Bootcamp; Instructor / Docente / Profesor Frontend
+- Locations / work mode: Remote only; postings must accept developers based in Argentina. No relocation.
+`)
+  assert.deepEqual(
+    plan.families.map((family) => family.label),
+    [
+      "Front-End Developer",
+      "Web Developer",
+      "React Developer",
+      "JavaScript Developer",
+      "TypeScript Developer",
+      "Teaching",
+    ],
+  )
+  const teaching = plan.families.find((family) => family.kind === "teaching")
+  assert.equal(teaching?.query, "Docente de Desarrollo Web")
+  assert.ok(teaching?.aliases.includes("Profesor/a de Programación"))
+  assert.equal(plan.families[0]?.aliases.includes("Desarrollador Front-End"), true)
+  assert.equal(plan.location, "Argentina")
+  assert.equal(plan.workMode, "remote")
+  assert.deepEqual(plan.job, JOB_BUDGET)
+  assert.deepEqual(plan.feed, FEED_BUDGET)
+})
+
+test("buildSearchPlan adapts to a data profile", () => {
+  const plan = buildSearchPlan(`- Target roles: Data Analyst / Analista de Datos; BI Analyst / Analista BI
+- Locations / work mode: Remote only; based in Argentina.
+`)
+  assert.deepEqual(
+    plan.families.map((family) => family.query),
+    ["Data Analyst", "BI Analyst"],
+  )
+  assert.equal(plan.families.some((family) => family.kind === "teaching"), false)
+})
+
+test("buildSearchPlan reads hybrid locations", () => {
+  const plan = buildSearchPlan(`- Target roles: QA Automation Engineer; SDET
+- Locations / work mode: Buenos Aires, hybrid.
+`)
+  assert.equal(plan.workMode, "hybrid")
+  assert.equal(plan.location, "Buenos Aires")
+})
+
+test("buildSearchPlan groups teaching terms into one family", () => {
+  const plan = buildSearchPlan(
+    "- Target roles: Front-End Developer; Profesor/a de Programación; Docente de Desarrollo Web; Instructor de Bootcamp\n",
+  )
+  assert.equal(plan.families.length, 2)
+  const teaching = plan.families.find((family) => family.kind === "teaching")
+  assert.equal(teaching?.query, "Docente de Desarrollo Web")
+  assert.deepEqual(teaching?.aliases, ["Profesor/a de Programación", "Instructor de Bootcamp"])
+})
+
+test("buildSearchPlan caps families and reports omitted terms", () => {
+  const roles = Array.from({ length: MAX_SEARCH_FAMILIES + 1 }, (_, index) => `Role ${index + 1}`)
+  const plan = buildSearchPlan(`- Target roles: ${roles.join("; ")}\n`)
+  assert.equal(plan.families.length, MAX_SEARCH_FAMILIES)
+  assert.deepEqual(plan.omitted, [`Role ${MAX_SEARCH_FAMILIES + 1}`])
+})
+
+test("buildSearchPlan returns no families without target roles", () => {
+  const plan = buildSearchPlan("- Locations / work mode: Remote only\n")
+  assert.deepEqual(plan.families, [])
+  assert.deepEqual(plan.omitted, [])
 })

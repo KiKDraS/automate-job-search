@@ -93,8 +93,9 @@ result; you never need to address a subagent directly.
    apply, presence, and schedule in the same menu.
 2. **Search.** `/job/search` runs two separate rounds: the job search for
    LinkedIn postings from the last 48 hours, then the feed search for hiring
-   posts. Each round has its own budget, so a long job search does not skip the
-   feed. Discovery uses LinkedIn's guest jobs API, so the signed-in salary
+   posts. Both rounds search every enabled target role, not a fixed subset;
+   each has its own budget, so a long job search does not skip the feed.
+   Discovery uses LinkedIn's guest jobs API, so the signed-in salary
    filter cannot narrow the results; the LinkedIn login is only used to open a
    job and apply. Scheduled runs use a **headless** browser, so the search does
    not take over the screen. Coach shows the plan, waits for your OK, then

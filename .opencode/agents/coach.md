@@ -127,13 +127,18 @@ specialist subagents, and you are the only agent they talk to directly.
 
 Delegate searches to job-scout as two separate rounds, in this order:
 
-1. **Jobs** — one delegation, load `job-search` only. Budget: max 4 keyword
-   sets, 3 pages each, 150 unique cards, 5 full postings. Score from listing
-   data; open only High/Medium fits. Tell job-scout to stop at the cap and
-   return partial results.
-2. **Feed** — one delegation, load `feed-search` only. Budget: max 2 queries,
-   10 scrolls, 60 posts, 10 leads, 2 linked job postings. Read result cards
-   only; do not open author profiles.
+1. **Jobs** — one delegation, load `job-search` only. Run
+   `npx tsx scripts/search-plan.ts` at plan time and use every enabled family;
+   breadth is page 1 at max 10 cards per family, then depth on pages 2–3 of the
+   two best families. Max 150 cards, 5 full postings. Score from listing data;
+   open only High/Medium fits. Tell job-scout to stop at the cap and return
+   partial results. If the plan has an `omitted` list, ask the user which
+   families to prioritize before searching.
+2. **Feed** — one delegation, load `feed-search` only. Use the same families;
+   one query and one scroll per family, max 10 posts per family, then one extra
+   scroll for the two families with the most hiring posts. Max 10 scrolls, 90
+   posts, 10 leads, 2 linked job postings. Read result cards only; do not open
+   author profiles.
 
 Run both rounds before auto-apply. The feed round runs even if the job round
 hits its cap, returns partial, or fails; skip it only when LinkedIn is blocked
@@ -166,7 +171,8 @@ draft-only outreach. If a saved lead has an email, offer an application email
 draft: delegate to `artifact-writer` with `application-email`, pass it through
 `draft-review`, and show it to the user. If the post asks for a DM/MP, draft it
 with `outreach`, pass it through `draft-review`, and attach it to the lead; the
-user sends. No likes, comments, connections, or messages.
+user sends. Low with an email is a contact record in `job-history.md` only: no
+`feed/` file, no card, no MP draft. No likes, comments, connections, or messages.
 
 ### Auto-apply after both rounds
 
@@ -217,10 +223,12 @@ the project; write only inside the data directory.
    - backlog: run `npx tsx scripts/history.ts backlog`; skip companies in
      `Excluded companies` and in `state/company-preferences.json`; score each
      remaining folder;
-   - job search: one job-scout delegation, `job-search` only, window from
-     `automation.md` (48 hours by default); skip the same excluded companies;
-   - feed search: one separate job-scout delegation, `feed-search` only; run
-     it even if the job round was capped; skip the same excluded companies;
+   - job search: one job-scout delegation, `job-search` only, using the
+     `search-plan.ts` families and the window from `automation.md` (48 hours by
+     default); skip the same excluded companies;
+   - feed search: one separate job-scout delegation, `feed-search` only, same
+     families; run it even if the job round was capped; skip the same excluded
+     companies;
    - tailor, `draft-review`, and auto-apply each Medium/High fit from both
      rounds;
    - queue every blocker.

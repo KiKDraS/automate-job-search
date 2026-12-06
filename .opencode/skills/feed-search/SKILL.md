@@ -25,7 +25,8 @@ user asks for it.
   do not hard-code React or Argentina.
 - Breadth: one content query per family, one scroll, max 10 posts per family.
 - Depth: the two families with the most genuine hiring posts or High/Medium
-  fits get one extra scroll each, within the 10-scroll cap.
+  fits get round-robin extra scrolls until the 10-scroll cap or both are
+  exhausted.
 - Max 10 scrolls, 90 posts scanned, 10 leads saved, 2 linked job postings
   opened. Scroll and extract in ONE `execute` call: that is one step.
 - Aliases: use the family query. If it yields fewer than 3 genuine hiring
@@ -72,7 +73,8 @@ whose relative time is `min`, `h`, `1 d`, or `2 d`. Skip `3 d` or older and
 `sem` / `semana`.
 
 Run this once per family, in the plan order. One scroll per family in the
-breadth pass; extra scrolls only for the two depth families.
+breadth pass; round-robin extra scrolls for the two depth families until the
+cap or both are exhausted.
 
 If a login wall, checkpoint, or challenge appears, stop and report it. Never
 enter credentials.

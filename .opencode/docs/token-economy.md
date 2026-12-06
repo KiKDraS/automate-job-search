@@ -66,7 +66,8 @@ revision.
 - External apply uses one ATS adapter at a time, extracts form fields as
   compact JSON, and never carries form HTML into context.
 - Never take screenshots unless the user asks.
-- Extraction caps: first N results (default 25), one page at a time.
+- Extraction caps: first N results (default 10 per guest page), one page at a
+  time.
 - Extract with a single scoped selector; save large output to a file and read
   selectively.
 - Only the browser tools we actually use are enabled; unused ones are denied

@@ -81,8 +81,15 @@ export function buildJobSearchUrl(params: JobSearchParams): string {
 }
 
 export interface GuestSearchParams extends JobSearchParams {
-  /** Pagination offset: 0, 25, 50… */
+  /** Pagination offset: 0, 10, 20… */
   start?: number
+}
+
+/** The guest API returns 10 items per page and accepts offsets in steps of 10. */
+export const GUEST_PAGE_SIZE = 10
+
+export function isValidGuestStart(start: number): boolean {
+  return Number.isInteger(start) && start >= 0 && start % GUEST_PAGE_SIZE === 0
 }
 
 /**

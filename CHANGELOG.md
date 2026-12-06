@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-06
+
+### Fixed
+
+- The guest search builder accepts offsets in steps of 10, matching the API
+  page size. `job-search` now paginates with `--start 10`, `20`, `30`… and has
+  no per-family page cap; a family with 35 results is read in full up to the
+  150-card total. The feed's per-family depth scroll cap is removed too; depth
+  is round-robin until the 10-scroll/90-post cap. The pool is unchanged.
+
 ## [0.24.0] - 2026-12-06
 
 ### Added

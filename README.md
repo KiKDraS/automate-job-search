@@ -24,8 +24,8 @@ messages or publishes posts without your approval. Applications for Medium and
 High fits run automatically and are logged for review.
 
 Built for technology roles — software, data, DevOps, QA, design engineering.
-Today it covers the full application loop: LinkedIn search limited to the last
-48 hours, a feed scan for hiring posts, fit scoring, resume review and
+Today it covers the full application loop: LinkedIn search in a configurable
+window (48 hours by default), a feed scan for hiring posts, fit scoring, resume review and
 tailoring, cover letters, automatic apply for Medium and High fits, and
 outreach drafts. The attention layer covers profile audits, post drafts, and
 comment drafts; an approved post can be published for you. Engagement
@@ -92,17 +92,17 @@ result; you never need to address a subagent directly.
    before any search uses it. Later launches offer search, report, artifacts,
    apply, presence, and schedule in the same menu.
 2. **Search.** `/job/search` runs two separate rounds: the job search for
-   LinkedIn postings from the last 48 hours, then the feed search for hiring
-   posts. Both rounds search every enabled target role, not a fixed subset;
-   each has its own budget, so a long job search does not skip the feed.
-   Discovery uses LinkedIn's guest jobs API, so the signed-in salary
-   filter cannot narrow the results; the LinkedIn login is only used to open a
-   job and apply. Scheduled runs use a **headless** browser, so the search does
-   not take over the screen. Coach shows the plan, waits for your OK, then
-   scores fit, saves High/Medium postings and leads, tailors the resume,
-   applies to Medium/High fits, and logs every submission. Say “solo empleos”
-   or “only jobs” to skip the feed. Use `/job/feed-search` when you want the
-   feed scan alone.
+   LinkedIn postings in the configured window, then the feed search for hiring
+   posts. Both rounds search every enabled target role, grouped into core,
+   adjacent, and teaching lanes; adjacent always runs, and each round has its
+   own budget. A long job search does not skip the feed. Discovery uses
+   LinkedIn's guest jobs API, so the signed-in salary filter cannot narrow the
+   results; the LinkedIn login is only used to open a job and apply. Scheduled
+   runs use a **headless** browser, so the search does not take over the
+   screen. Coach shows the plan, waits for your OK, then scores fit, saves
+   High/Medium postings and leads, tailors the resume, applies to Medium/High
+   fits, and logs every submission. Say “solo empleos” or “only jobs” to skip
+   the feed. Use `/job/feed-search` when you want the feed scan alone.
 3. **Review.** Open `<data dir>/applications.md` to see what was sent, where,
    and with which fit. Each job folder has an `applied.md` with the exact
    fields and answers.
@@ -333,7 +333,7 @@ backlog skip those companies.
 | Command | What it does |
 | --- | --- |
 | `/job/setup` | Onboarding: resume, preferences, work history |
-| `/job/search` | Find and score jobs posted in the last 48 hours, plus feed hiring leads |
+| `/job/search` | Find and score jobs in the configured window, plus feed hiring leads |
 | `/job/report` | Show the latest report, pending items, actions, and paths; `--open` starts the interactive report |
 | `/job/feed-search` | Search LinkedIn posts for hiring leads (feed only) |
 | `/job/application-email` | Draft an application email for a feed lead with an email |

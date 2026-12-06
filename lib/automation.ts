@@ -32,6 +32,9 @@ export interface PendingItem {
   role: string
   stage: string
   action: string
+  /** Optional for deferred/lead cards: High/Medium/Low and the one-line why. */
+  fit?: string
+  why?: string
 }
 
 export interface PendingState {
@@ -313,6 +316,8 @@ export function parsePendingState(source: string): PendingState | null {
         stage: item["stage"],
         action: item["action"],
         jobFolder: typeof item["jobFolder"] === "string" ? item["jobFolder"] : undefined,
+        fit: typeof item["fit"] === "string" ? item["fit"] : undefined,
+        why: typeof item["why"] === "string" ? item["why"] : undefined,
       })
     }
     return { generatedAt: parsed.generatedAt, items }

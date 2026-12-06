@@ -109,9 +109,9 @@ drafts, and publishing a post the user approved — no autonomous publishing).
   (`.opencode/docs/git-flow.md`)
 - **Two-phase search** — job search and feed search are separate job-scout
   rounds, each with its own budget; a cut job round never skips the feed.
-- **Profile-adaptive search** — every enabled target term is searched in both
-  the job and feed rounds; terms come from `preferences.md`, never a shipped
-  role list.
+- **Profile-adaptive search** — target terms come from `preferences.md`;
+  overlapping terms are grouped into core/adjacent lanes, and every lane is
+  searched in both the job and feed rounds.
 - **The hardening loop** — live test → session export to `~/.jobsearch/.tmp/`
   → mined findings → fixes → PR. Repeated before and after releases.
 - **Fit checks** — a deterministic stack check compares a posting's required

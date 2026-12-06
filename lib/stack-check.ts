@@ -31,11 +31,15 @@ export interface StackCandidate {
 export interface StackCheckResult {
   targetRoles: string[]
   sectionsFound: boolean
+  /** Required/optional sections were absent; the caller must read the posting. */
+  stackUnverified: boolean
   required: string[]
   optional: string[]
   matched: string[]
   requiredNotInStack: string[]
   optionalNotInStack: string[]
+  /** Mentioned in the posting but not in the stack; context, not a hard gap. */
+  mentionedNotInStack: string[]
   mentioned: string[]
   candidates: StackCandidate[]
 }
@@ -47,11 +51,11 @@ const WORKING_LABEL =
   /^[-*]\s*(?:\*\*)?(?:working(?:\s+knowledge)?|secondary|secundario|conocimiento)(?:\*\*)?\s*:\s*(.*)$/i
 const TARGET_ROLES_LABEL = /^[-*]\s*target roles\s*:\s*(.*)$/im
 const REQUIRED_START =
-  /^(?:requirements?|required\b|must[- ]have\b|qualifications?\b|what we(?:'| a)re looking for\b|requisitos\b|imprescindible\b|excluyente\b)/i
+  /^(?:requirements?|required\b|must[- ]have\b|qualifications?\b|what we(?:'| a)re looking for\b|requisitos\b|requisitos técnicos\b|requisitos excluyentes\b|imprescindible\b|excluyente\b|experiencia y conocimientos\b|conocimientos(?:\s+t[eé]cnicos)?\b|perfil buscado\b|qu[eé] buscamos\b|buscamos\b|necesitamos\b|stack tecnol[oó]gico\b|tecnolog[ií]as\b)/i
 const OPTIONAL_START =
-  /^(?:nice[- ]to[- ]have\b|preferred\b|desired\b|desirable\b|pluses?\b|plus\b|deseable\b|valoramos\b|deseado\b)/i
+  /^(?:nice[- ]to[- ]have\b|preferred\b|desired\b|desirable\b|pluses?\b|plus\b|deseable\b|deseados?\b|valoramos\b|valorable\b|se valorar[aá])/i
 const OTHER_HEADING =
-  /^(?:about|introduction|organization profile|position challenges|typical duties|responsibilities|key responsibilities|what you(?:'ll| will) do|benefits|what we offer|perks|compensation|salary|location|personal qualities|how to apply|why join|the role|role overview|job description|descripción|responsabilidades|beneficios|sobre|el rol|lo que harás|ofrecemos)\b/i
+  /^(?:about|introduction|organization profile|position challenges|typical duties|responsibilities|key responsibilities|what you(?:'ll| will) do|benefits|what we offer|perks|compensation|salary|location|personal qualities|how to apply|why join|the role|role overview|job description|descripci[oó]n|responsabilidades|beneficios|sobre|el rol|lo que har[aá]s|ofrecemos|modalidad|ubicaci[oó]n|cultura|c[oó]mo postularte|sobre nosotros|la empresa|el equipo)\b/i
 const MARKDOWN_HEADING = /^#{1,6}\s+/
 
 function escapeRegex(value: string): string {
@@ -122,7 +126,11 @@ export function splitPostingSections(text: string): PostingSections {
       continue
     }
     const isBullet = /^[-*•]/.test(trimmed)
-    const clean = trimmed.replace(MARKDOWN_HEADING, "").trim()
+    const clean = trimmed
+      .replace(MARKDOWN_HEADING, "")
+      .replace(/^[\s*_`>#-]+|[\s*_`]+$/g, "")
+      .replace(/^\d+[.)]\s*/, "")
+      .trim()
     if (!isBullet) {
       if (REQUIRED_START.test(clean)) {
         current = "required"
@@ -341,11 +349,13 @@ export function checkStack(
   return {
     targetRoles: parseTargetRoles(preferencesText),
     sectionsFound: sections.sectionsFound,
+    stackUnverified: !sections.sectionsFound,
     required,
     optional,
     matched: mentioned.filter((term) => stackTerms.has(term.toLowerCase())),
     requiredNotInStack: required.filter((term) => !stackTerms.has(term.toLowerCase())),
     optionalNotInStack: optional.filter((term) => !stackTerms.has(term.toLowerCase())),
+    mentionedNotInStack: mentioned.filter((term) => !stackTerms.has(term.toLowerCase())),
     mentioned,
     candidates: uniqueCandidates,
   }

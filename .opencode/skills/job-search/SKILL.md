@@ -27,23 +27,30 @@ steps in order; use the exact commands.
 
 ## Budget
 
-- Run `npx tsx scripts/search-plan.ts` once. It returns every enabled family
-  from `preferences.md` (bilingual aliases grouped, teaching grouped), the
-  location/work mode, and the budgets below.
-- Search every family in the plan. Do not cap at four terms and do not drop a
-  family without telling Coach; `omitted` means the pool is over the 12-family
-  cap and the user must prioritize.
-- Breadth first: page 1 of every family, max 10 cards per family.
-- Depth second: page the two families with the most new cards or Medium/High
-  fits round-robin at offsets 10, 20, 30… until each is exhausted or the total
-  card budget is used.
-- Max 150 cards total, 5 full postings. If more than 5 postings qualify, save
-  the first 5 and mark the rest `deferred`.
-- Aliases: use the family query. If it returns fewer than 5 cards, try its first
-  alias once; report the alias used.
-- A budget cap is a hard stop. Stop at the first of: all families covered, 150
-  cards, 5 postings, an empty page for both depth families, or a 429/999/login
-  wall. Report per-family counts and the `candidates.json` path; never restart.
+- Run `npx tsx scripts/search-plan.ts` once. It returns the lanes
+  (core, adjacent, teaching), their `matchTerms`, location, work mode, and the
+  budgets below.
+- Search every lane. **Adjacent always runs**; do not cap at four terms and do
+  not drop a lane without telling Coach. `omitted` means the pool is over the
+  12-lane cap and the user must prioritize.
+- Window: use `--posted-hours <window>` from Coach/`automation.md` (or
+  `--posted 72h`, `3d`, `1w`). `f_TPR` is the window. Never drop a card by
+  comparing its calendar date: if the relative label is clearly older than the
+  window plus one day, mark it `windowUncertain` and report it.
+- Breadth first: page 1 of every lane, max 10 cards per lane.
+- Depth second: page the two lanes with the most **matched** new cards or
+  Medium/High fits round-robin at offsets 10, 20, 30… until each is exhausted or
+  the 150-card total is used.
+- Family match: tag every card with `matchesFamily`. A lane with 0 matches is
+  empty and gets no depth. Off-family Low cards do not count for that lane;
+  off-family Medium/High cards are still saved and reported.
+- Max 150 cards, 8 full postings. If more than 8 postings qualify, save the
+  first 8 and mark the rest `deferred`.
+- Aliases: if a lane has fewer than 5 matched cards, try its first alias once;
+  report the alias used. A lane with 0 matches after aliases is empty.
+- A budget cap is a hard stop. Stop at the first of: all lanes covered, 150
+  cards, 8 postings, both depth lanes exhausted, or a 429/999/login wall.
+  Report per-lane counts and the `candidates.json` path; never restart.
 
 ## Steps
 
@@ -64,24 +71,30 @@ Discovery uses the **guest search API**, not the authenticated
 `/jobs/search/` page. The guest API has no session, no salary facet, and does
 not redirect to `/jobs/search-results/`.
 
-For each family in the plan, within the budget:
+For each lane in the plan, within the budget:
 
-    npx tsx scripts/linkedin.ts guest-search-url --keywords "<family.query>" \
-      --location "<plan.location>" --posted 48h --mode "<plan.workMode>" --recent --start 0
+    npx tsx scripts/linkedin.ts guest-search-url --keywords "<lane.query>" \
+      --location "<plan.location>" --posted-hours "<window>" --mode "<plan.workMode>" --recent --start 0
+
+`<window>` is the run's search window in hours (from `automation.md`, or the
+manual search plan); `--posted 72h`/`3d`/`1w` also work. `--posted-hours` wins
+when both are present.
 
 Pass `--mode` only when the plan's work mode is `remote`, `hybrid`, or
-`on-site`; omit it when it is `not stated`. If the family's primary returns
-fewer than 5 cards, run the same URL once with its first alias.
+`on-site`; omit it when it is `not stated`. The facet is advisory: verify the
+card and the posting body.
 
-Use `--posted 48h` for every run. This is a hard limit: only postings
-published in the last 48 hours. Do not widen to week or month unless the user
-explicitly asks for an exception.
+If a lane has fewer than 5 **matched** cards, run the same URL once with its
+first alias. A lane with 0 matches after aliases is empty.
+
+Do not drop a card because `postedAt` is a day older. The window is already in
+`f_TPR`; a card that looks slightly older is `windowUncertain`, not discarded.
 
 Paginate with `--start 10`, `--start 20`, `--start 30`… for the two depth
-families, round-robin, after the breadth pass. Stop when a family returns an
-empty page, at the total 150-card cap, at 5 postings, or on HTTP 429/999. Do
-not use `search-url` for discovery; the authenticated search UI is only for
-opening a job and applying.
+lanes, round-robin, after the breadth pass. Stop when a lane returns an empty
+page, at the total 150-card cap, at 8 postings, or on HTTP 429/999. Do not use
+`search-url` for discovery; the authenticated search UI is only for opening a
+job and applying.
 
 Never add `f_SAL`: the builder deletes it and the guest endpoint does not have
 a salary facet. If a copied URL carries it, run `linkedin.ts clean-url`; if it
@@ -133,8 +146,9 @@ not retry more than once. Keep cards without an ID in `unresolved` with title,
 company, and href. Do not click cards; the guest cards expose the ID or a
 `/jobs/view/<id>` link.
 
-Skip any listing whose `postedAt` is older than 2 days; if `postedAt` is empty,
-use the relative `posted` label. The posted date is the source of truth.
+Do not drop a listing because `postedAt` has only a date. The guest query already
+applied `f_TPR`; if the relative label is clearly older than the window plus a
+day, mark it `windowUncertain` and report it. Never use a calendar-day cut.
 
 ### 4. Dedupe and count
 
@@ -155,10 +169,12 @@ fields, then:
 
 The output is a JSON array with only new candidates. `filter` drops jobs
 already in `job-history.md` and any job already present in `applications.md`
-(by URL or company+role), even when it has no `applied.md`. Compute:
+(by URL or company+role), even when it has no `applied.md`. For remote-only,
+it also collapses city variants with the same company+title; for hybrid or
+on-site, location stays part of the identity. Compute:
 
 - `new` = length of the filtered array.
-- `duplicates` = `resolved.length - new` (includes already applied).
+- `duplicates` = `resolved.length - new` (includes city variants and applied).
 - `unresolved` = the extraction's unresolved list.
 
 If `resolved` is empty: report "no resolvable jobs" with `seen` and
@@ -171,15 +187,27 @@ Score each new candidate per `.opencode/docs/fit-scoring.md` using
 preferences and profile: High / Medium / Low plus a one-line why. Score from
 listing data first; do not open postings yet.
 
+Tag each card against its lane. A card is `match` when its title contains one
+of the lane's `matchTerms`; `off` when none match and it has no generic role
+word; `uncertain` when the only signal is `engineer`, `developer`, `software`,
+`analyst`, or `consultant` (this is the `matchesFamily` rule). A lane with 0
+matches is empty and gets no depth.
+Off-family Low cards do not count for that lane; off-family Medium/High cards
+are still saved and reported.
+
+If the plan's work mode is `remote` and the card text says hybrid or on-site,
+mark it `offMode` and skip it. If the location is only a city, keep it for the
+posting-body check in step 6; do not assume remote.
+
 ### 6. Save postings as you go (High and Medium fits)
 
-Open at most 5 postings. If more High/Medium fits qualify, save the first 5
+Open at most 8 postings. If more High/Medium fits qualify, save the first 8
 and list the rest as `deferred` with title, company, location, URL, fit, and
 why. Do not open or append deferred fits.
 
-For each High or Medium fit, one `execute` call per posting that saves the body
-to a file. Prefer the guest posting endpoint so reading does not depend on the
-authenticated UI:
+One posting at a time: never extract or save two postings in parallel. A unique
+temp file per job avoids the shared `posting.txt` race. The page function must
+return the full `innerText`; never slice, preview, or summarize it.
 
 ```js
 const nav = await tools.playwright.browser_navigate({
@@ -187,22 +215,31 @@ const nav = await tools.playwright.browser_navigate({
 })
 const r = await tools.playwright.browser_evaluate({
   function: "() => document.querySelector('.show-more-less-html__markup, .jobs-description__content, .jobs-box__html-content, article')?.innerText ?? ''",
-  filename: ".playwright-mcp/posting.txt"
+  filename: `.playwright-mcp/posting-${JOB_ID}.txt`
 })
 return "saved"
 ```
 
 If the guest body is empty, open the canonical `/jobs/view/<id>/` URL in the
-authenticated browser and try the same extraction. If it shows a login wall or
-is gone, note it and continue. Save each one as soon as it is confirmed — do
-not wait for the whole list, so an interrupted run keeps what is already saved.
+authenticated browser and try the same extraction with the same unique file.
+If it shows a login wall or is gone, note it and continue. Save each one as soon
+as it is confirmed — do not wait for the whole list.
+
+Before moving it into the folder, check work mode:
+
+    npx tsx scripts/work-mode.ts --file .playwright-mcp/posting-<id>.txt
+
+If the plan is remote-only and the output is `hybrid` or `on-site`, mark the
+card `offMode`, do not save it, and continue. `not stated` is not a match:
+review the body or ask Coach.
 
 Then move it into the job folder (never read the file yourself):
 
-    npx tsx scripts/save-posting.ts --file .playwright-mcp/posting.txt --company "<company>" --role "<role>" --url "https://www.linkedin.com/jobs/view/<id>/"
+    npx tsx scripts/save-posting.ts --file .playwright-mcp/posting-<id>.txt --company "<company>" --role "<role>" --url "https://www.linkedin.com/jobs/view/<id>/"
 
-Use the canonical `/jobs/view/<id>/` URL, not the guest API endpoint, so
-dedupe and applications.md keep one identity per job.
+If the script warns that the body is short, re-extract the full text before
+scoring. Use the canonical `/jobs/view/<id>/` URL, not the guest API endpoint,
+so dedupe and applications.md keep one identity per job.
 
 Then run the adaptive stack check before calling the fit High:
 
@@ -210,6 +247,10 @@ Then run the adaptive stack check before calling the fit High:
 
 If it exits with "no ## Stack section", stop and tell Coach to confirm the
 user's stack with `job-setup`. Never guess a stack.
+
+If the output has `stackUnverified: true`, read the posting and list the
+required technologies manually. High is allowed only after that manual
+verification; otherwise cap at Medium and report `stackUnverified`.
 
 The script merges the optional local catalog at
 `<data dir>/tech-catalog.json`. `candidates` are terms the catalog does not
@@ -249,11 +290,12 @@ retry them or re-add them by hand.
 
 Return to Coach:
 
-- Families used, aliases tried, and guest API URLs (`start` pages).
-- Per family: cards, new, saved, depth pages, and whether it was exhausted or
-  stopped by a cap.
-- Counts: `seen`, `resolved`, `new`, `duplicates`, `unresolved`, and
-  High/Medium/Low.
+- Lanes used (core/adjacent/teaching), aliases tried, and guest API URLs
+  (`start` pages).
+- Per lane: cards, matched, off-family, new, saved, depth pages, and whether it
+  was exhausted, empty, or stopped by a cap.
+- Counts: `seen`, `resolved`, `new`, `duplicates`, `unresolved`, `offMode`,
+  `windowUncertain`, and High/Medium/Low.
 - Unresolved IDs: title — company — `href` or card selector — reason. If none,
   say "none".
 - Shortlist rows for High and Medium fits: role — company — location — job
@@ -261,11 +303,14 @@ Return to Coach:
   `npx tsx scripts/linkedin.ts normalize-job "<url>"`, and include the
   employer URL when one was resolved. Both fits are eligible for automatic
   application.
-- Anything skipped or failed (login walls, missing postings).
+- Anything skipped or failed (login walls, missing postings, off-mode cards).
 - Stack check for each saved fit: `requiredNotInStack`, `optionalNotInStack`,
-  and `candidates`; a missing primary stack belongs in the why.
+  `mentionedNotInStack`, `stackUnverified`, and `candidates`; a missing primary
+  stack belongs in the why. `mentionedNotInStack` is context, not automatically
+  required.
 - Deferred High/Medium: title — company — location — URL — fit — why. Do not
-  save a folder or append them to history.
+  save a folder or append them to history; Coach adds them to
+  `pending-search.json` with `stage: "deferred"`.
 - If you hit the budget or step limit, report the partial result: what is
   saved, what is deferred or missing, and the `candidates.json` path. Do not
   restart the search.

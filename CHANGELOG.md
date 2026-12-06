@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-06
+
 ### Added
 
 - `scripts/search-plan.ts` and `lib/search-plan.ts`: a deterministic plan from

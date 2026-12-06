@@ -12,6 +12,7 @@ import {
   formatAutomationConfig,
   nextRunAt,
   parseAutomationConfig,
+  parsePendingState,
   parseTimes,
   validateAutomationConfig,
   type PendingState,
@@ -82,11 +83,14 @@ import {
   jobIdFromUrl,
   normalizeJobUrl,
   normalizeUrl,
+  parsePostedWindow,
   stripSalaryFilter,
 } from "../lib/linkedin-url.ts"
 import {
   appendHistory,
+  companyTitleKey,
   duplicateKey,
+  filterCompanyTitleDuplicates,
   filterNew,
   formatHistorySection,
   jobFolderName,
@@ -143,8 +147,14 @@ import {
   buildSearchPlan,
   FEED_BUDGET,
   JOB_BUDGET,
+  matchesFamily,
   MAX_SEARCH_FAMILIES,
 } from "../lib/search-plan.ts"
+import {
+  detectWorkMode,
+  parseWorkPreference,
+  workModeMatches,
+} from "../lib/work-mode.ts"
 
 test("buildJobSearchUrl supports a two-day window", () => {
   const url = new URL(
@@ -287,6 +297,25 @@ test("guest pagination accepts offsets in steps of 10", () => {
   assert.equal(second.searchParams.get("start"), "10")
   const third = new URL(buildGuestSearchUrl({ keywords: "react", start: 20 }))
   assert.equal(third.searchParams.get("start"), "20")
+})
+
+test("parsePostedWindow accepts hours, days, weeks and named windows", () => {
+  assert.equal(parsePostedWindow("24h"), 24)
+  assert.equal(parsePostedWindow("72h"), 72)
+  assert.equal(parsePostedWindow("3d"), 72)
+  assert.equal(parsePostedWindow("1w"), 168)
+  assert.equal(parsePostedWindow("week"), 168)
+  assert.equal(parsePostedWindow("month"), 720)
+  assert.equal(parsePostedWindow("0h"), null)
+  assert.equal(parsePostedWindow("15m"), null)
+  assert.equal(parsePostedWindow("999h"), null)
+})
+
+test("buildGuestSearchUrl accepts postedHours and the 72h alias", () => {
+  const explicit = new URL(buildGuestSearchUrl({ keywords: "react", postedHours: 72 }))
+  assert.equal(explicit.searchParams.get("f_TPR"), "r259200")
+  const named = new URL(buildGuestSearchUrl({ keywords: "react", postedWithin: "72h" }))
+  assert.equal(named.searchParams.get("f_TPR"), "r259200")
 })
 
 test("jobIdFromUrl handles view URLs, collections URLs and non-LinkedIn input", () => {
@@ -2744,7 +2773,7 @@ test("buildReportHtml maps attachments and footer files through fileUrl", () => 
   assert.ok(html.includes('href="/api/file?path=state/pending-search.json"'))
 })
 
-test("buildSearchPlan enumerates every enabled family from preferences", () => {
+test("buildSearchPlan groups roles into core, adjacent, and teaching lanes", () => {
   const plan = buildSearchPlan(`# Job Preferences
 
 - Target roles: Front-End Developer / Desarrollador Front-End; Web Developer / Desarrollador Web; React Developer / Desarrollador React; JavaScript Developer / Desarrollador JavaScript; TypeScript Developer / Desarrollador TypeScript; Profesor/a de Programación; Docente de Desarrollo Web; Instructor de Bootcamp; Instructor / Docente / Profesor Frontend
@@ -2752,24 +2781,23 @@ test("buildSearchPlan enumerates every enabled family from preferences", () => {
 `)
   assert.deepEqual(
     plan.families.map((family) => family.label),
-    [
-      "Front-End Developer",
-      "Web Developer",
-      "React Developer",
-      "JavaScript Developer",
-      "TypeScript Developer",
-      "Teaching",
-    ],
+    ["Front-End Developer", "React Developer", "Teaching"],
+  )
+  assert.deepEqual(
+    plan.families.map((family) => family.tier),
+    ["core", "adjacent", "teaching"],
   )
   const teaching = plan.families.find((family) => family.kind === "teaching")
   assert.equal(teaching?.query, "Docente de Desarrollo Web")
   assert.ok(teaching?.aliases.includes("Profesor/a de Programación"))
   assert.equal(plan.families[0]?.aliases.includes("Desarrollador Front-End"), true)
+  assert.ok(plan.families[1]?.aliases.includes("Web Developer"))
   assert.equal(plan.location, "Argentina")
   assert.equal(plan.workMode, "remote")
   assert.deepEqual(plan.job, JOB_BUDGET)
   assert.deepEqual(plan.feed, FEED_BUDGET)
   assert.equal(JOB_BUDGET.pageSize, 10)
+  assert.equal(JOB_BUDGET.maxPostings, 8)
   assert.equal(Object.hasOwn(JOB_BUDGET, "maxPagesPerFamily"), false)
   assert.equal(Object.hasOwn(FEED_BUDGET, "depthScrollsPerFamily"), false)
 })
@@ -2814,4 +2842,94 @@ test("buildSearchPlan returns no families without target roles", () => {
   const plan = buildSearchPlan("- Locations / work mode: Remote only\n")
   assert.deepEqual(plan.families, [])
   assert.deepEqual(plan.omitted, [])
+})
+
+test("matchesFamily keeps teaching strict and marks generic roles uncertain", () => {
+  const plan = buildSearchPlan(`- Target roles: Front-End Developer; React Developer; Docente de Desarrollo Web
+- Locations / work mode: Remote only; based in Argentina.
+`)
+  const core = plan.families.find((family) => family.tier === "core")
+  const teaching = plan.families.find((family) => family.kind === "teaching")
+  assert.ok(core !== undefined)
+  assert.ok(teaching !== undefined)
+  assert.equal(matchesFamily("React Developer", core), "match")
+  assert.equal(matchesFamily("Senior Software Engineer", core), "uncertain")
+  assert.equal(matchesFamily("Sitecore Developer", teaching), "off")
+  assert.equal(matchesFamily("Docente de React", teaching), "match")
+})
+
+test("work mode detects English and Spanish signals", () => {
+  assert.equal(detectWorkMode("100% remoto desde Argentina"), "remote")
+  assert.equal(detectWorkMode("Modalidad híbrida, reuniones presenciales"), "hybrid")
+  assert.equal(detectWorkMode("On-site in Buenos Aires"), "on-site")
+  assert.equal(detectWorkMode("Buenos Aires"), "not stated")
+  assert.equal(workModeMatches("remote", "hybrid"), "mismatch")
+  assert.equal(workModeMatches("remote", "remote"), "match")
+  assert.equal(workModeMatches("hybrid", "remote"), "match")
+  assert.equal(workModeMatches("on-site", "remote"), "mismatch")
+  assert.equal(workModeMatches("not stated", "remote"), "uncertain")
+})
+
+test("parseWorkPreference reads remote and hybrid preferences", () => {
+  assert.deepEqual(
+    parseWorkPreference("- Locations / work mode: Remote only; based in Argentina.\n"),
+    { location: "Argentina", workMode: "remote" },
+  )
+  assert.deepEqual(
+    parseWorkPreference("- Locations / work mode: Buenos Aires, hybrid.\n"),
+    { location: "Buenos Aires", workMode: "hybrid" },
+  )
+})
+
+test("company+title duplicate collapse removes city variants", () => {
+  const candidates = [
+    { title: "Software Engineer", company: "Bluelight", location: "Salta" },
+    { title: "Software Engineer", company: "Bluelight", location: "Mendoza" },
+    { title: "Software Engineer", company: "Bluelight", location: "Rosario" },
+    { title: "Data Analyst", company: "Bluelight", location: "Salta" },
+  ]
+  assert.equal(
+    companyTitleKey(candidates[0] as (typeof candidates)[number]),
+    "bluelight|software engineer",
+  )
+  assert.equal(filterCompanyTitleDuplicates(candidates, new Set()).length, 2)
+})
+
+test("stack check reads Spanish sections and flags gaps", () => {
+  const posting = `## Posting
+
+Experiencia y conocimientos:
+
+- React, TypeScript
+- Kotlin y Go
+
+Se valorará experiencia con AWS.
+`
+  const result = checkStack(posting, FRONTEND_PROFILE, PREFERENCES)
+  assert.ok(result !== null)
+  assert.equal(result.sectionsFound, true)
+  assert.equal(result.stackUnverified, false)
+  assert.ok(result.requiredNotInStack.includes("Kotlin"))
+  assert.ok(result.requiredNotInStack.includes("Go"))
+})
+
+test("pending state keeps deferred fit and why", () => {
+  const state = parsePendingState(
+    JSON.stringify({
+      generatedAt: "2026-12-06T12:00:00.000Z",
+      items: [
+        {
+          url: "https://example.com/job",
+          company: "Acme",
+          role: "Frontend Developer",
+          stage: "deferred",
+          action: "Open and evaluate",
+          fit: "Medium",
+          why: "deferred by posting cap",
+        },
+      ],
+    }),
+  )
+  assert.equal(state?.items[0]?.fit, "Medium")
+  assert.equal(state?.items[0]?.why, "deferred by posting cap")
 })

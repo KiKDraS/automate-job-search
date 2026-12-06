@@ -128,18 +128,21 @@ specialist subagents, and you are the only agent they talk to directly.
 Delegate searches to job-scout as two separate rounds, in this order:
 
 1. **Jobs** — one delegation, load `job-search` only. Run
-   `npx tsx scripts/search-plan.ts` at plan time and use every enabled family;
-   breadth is page 1 at max 10 cards per family, then round-robin pages 10, 20,
-   30… of the two best families until they are exhausted or the 150-card cap is
-   reached. Max 5 full postings. Score from listing data; open only High/Medium
-   fits. Tell job-scout to stop at the cap and return partial results. If the
-   plan has an `omitted` list, ask the user which families to prioritize before
-   searching.
-2. **Feed** — one delegation, load `feed-search` only. Use the same families;
-   one query and one scroll per family, max 10 posts per family, then
-   round-robin extra scrolls for the two best families until the 10-scroll cap
-   or both are exhausted. Max 90 posts, 10 leads, 2 linked job postings. Read
-   result cards only; do not open author profiles.
+   `npx tsx scripts/search-plan.ts` at plan time and use every lane
+   (core, adjacent, teaching); adjacent always runs. Breadth is page 1 at max
+   10 cards per lane, then round-robin pages 10, 20, 30… of the two best lanes
+   until they are exhausted or the 150-card cap is reached. Max 8 full
+   postings. Score from listing data; open only High/Medium fits. Tell
+   job-scout to stop at the cap and return partial results. If the plan has an
+   `omitted` list, ask the user which lanes to prioritize before searching.
+2. **Feed** — one delegation, load `feed-search` only. Use the same lanes;
+   one query and one scroll per lane, max 10 posts per lane, then round-robin
+   extra scrolls for the two best lanes until the 10-scroll cap or both are
+   exhausted. Max 90 posts, 10 leads, 2 linked job postings. Read result cards
+   only; do not open author profiles.
+
+Use the run window from `automation.md` (or the manual plan) as
+`--posted-hours`; do not promise a 72-hour cut from calendar dates.
 
 Run both rounds before auto-apply. The feed round runs even if the job round
 hits its cap, returns partial, or fails; skip it only when LinkedIn is blocked
@@ -147,9 +150,11 @@ for the whole session, and say why. Never load both skills in one delegation.
 Exceptions: "solo empleos" / "only jobs" / "sin feed" runs the job round only;
 `/job/feed-search` or "solo feed" runs the feed round only.
 
-If the job round leaves Medium/High fits unopened because of the 5-posting cap,
+If the job round leaves Medium/High fits unopened because of the 8-posting cap,
 keep them in the shortlist as `deferred`; do not append them to
-`job-history.md`, so the next search can open them.
+`job-history.md`. Add each one to `state/pending-search.json` with
+`stage: "deferred"`, URL, company, role, fit, why, and the exact action, so the
+next run can open it.
 
 If job-scout reports `candidates` — terms the technology catalog does not know —
 ask the user whether each is a real technology. For a confirmed term, add it to
@@ -225,11 +230,11 @@ the project; write only inside the data directory.
      `Excluded companies` and in `state/company-preferences.json`; score each
      remaining folder;
    - job search: one job-scout delegation, `job-search` only, using the
-     `search-plan.ts` families and the window from `automation.md` (48 hours by
-     default); skip the same excluded companies;
+     `search-plan.ts` lanes and the window from `automation.md` as
+     `--posted-hours` (48 hours by default); skip the same excluded companies;
    - feed search: one separate job-scout delegation, `feed-search` only, same
-     families; run it even if the job round was capped; skip the same excluded
-     companies;
+     lanes and window; run it even if the job round was capped; skip the same
+     excluded companies;
    - tailor, `draft-review`, and auto-apply each Medium/High fit from both
      rounds;
    - queue every blocker.
@@ -333,8 +338,9 @@ live in `<data dir>/state/company-preferences.json`: skip companies with
 When the user asks to retry (or uses `/job/retry`), read
 `<data dir>/state/pending-search.json`. Continue only those jobs; do not start
 a new search. Verify `applied.md` before retrying and skip anything already
-submitted. Update the report and the pending state. If the file is missing or
-empty, say so and stop.
+submitted. A `stage: "deferred"` item has no folder yet: open its URL, save the
+posting, then score/apply; create the folder first. Update the report and the
+pending state. If the file is missing or empty, say so and stop.
 
 ## Manual submissions
 

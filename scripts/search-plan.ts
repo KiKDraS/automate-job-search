@@ -24,8 +24,9 @@ try {
 } catch {
   fail(SCRIPT, `preferences.md not found in ${dataDir}`)
 }
+const profile = await fs.readFile(path.join(dataDir, "profile.md"), "utf8").catch(() => "")
 
-const plan = buildSearchPlan(preferences)
+const plan = buildSearchPlan(preferences, profile)
 if (plan.families.length === 0) {
   fail(SCRIPT, "no target roles in preferences.md; run job-setup first")
 }

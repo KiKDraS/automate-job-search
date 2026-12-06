@@ -20,7 +20,7 @@ export const TECH_CATALOG: readonly TechTerm[] = [
   { name: ".NET", aliases: [".net", "dotnet", "asp.net"] },
   { name: "PHP", aliases: ["php"] },
   { name: "Ruby", aliases: ["ruby"] },
-  { name: "Go", aliases: ["golang", "go lang"] },
+  { name: "Go", aliases: ["golang", "go lang", "go"] },
   { name: "Rust", aliases: ["rust"] },
   { name: "Kotlin", aliases: ["kotlin"] },
   { name: "Swift", aliases: ["swift"] },

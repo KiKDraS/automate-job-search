@@ -21,22 +21,29 @@ user asks for it.
 
 ## Budget
 
-- Run `npx tsx scripts/search-plan.ts` once. Search every family in the plan;
-  do not hard-code React or Argentina.
-- Breadth: one content query per family, one scroll, max 10 posts per family.
-- Depth: the two families with the most genuine hiring posts or High/Medium
-  fits get round-robin extra scrolls until the 10-scroll cap or both are
-  exhausted.
+- Run `npx tsx scripts/search-plan.ts` once. Search every lane; adjacent
+  always runs. Do not hard-code React or Argentina.
+- Window: same run window as job-search (from `automation.md` or the manual
+  plan). Use relative labels; never cut by calendar day.
+- Breadth: one content query per lane, one scroll, max 10 posts per lane.
+- Depth: the two lanes with the most **matched** genuine hiring posts or
+  High/Medium fits get round-robin extra scrolls until the 10-scroll cap or
+  both are exhausted.
 - Max 10 scrolls, 90 posts scanned, 10 leads saved, 2 linked job postings
   opened. Scroll and extract in ONE `execute` call: that is one step.
-- Aliases: use the family query. If it yields fewer than 3 genuine hiring
-  posts, try its first alias once; report the alias used.
+- Family match: tag posts against the lane. Off-family Low posts do not count
+  for depth; off-family High/Medium are still saved and reported.
+- Work mode: for remote-only, a post that says hybrid or on-site is
+  `offMode`; do not save it as a lead. City-only text is `uncertain` and needs
+  the post text check.
+- Aliases: use the lane query. If it yields fewer than 3 matched genuine
+  hiring posts, try its first alias once; report the alias used.
 - Save High and Medium only. Low with an email goes to `job-history.md` only:
   no `feed/` file and no pending card.
 - Read result cards only. Do not open author profiles or post detail pages;
   cut by role keywords, date, promoted, and #OpenToWork before scoring.
-- A budget cap is a hard stop. Stop at the first of: all families covered, 10
-  scrolls, 90 posts, 10 leads, 2 postings, or a login wall. Report per-family
+- A budget cap is a hard stop. Stop at the first of: all lanes covered, 10
+  scrolls, 90 posts, 10 leads, 2 postings, or a login wall. Report per-lane
   counts and saved paths; never restart.
 - No raw result snapshots. Extract with a scoped selector; save post bodies to
   files with `filename`.
@@ -46,18 +53,18 @@ user asks for it.
 
 ### 1. Build the queries from the plan
 
-Run `npx tsx scripts/search-plan.ts` once. It prints `families`, `location`,
-`workMode`, and the `feed` budget. Use every family; do not hard-code a
-technology or a country.
+Run `npx tsx scripts/search-plan.ts` once. It prints `families` (lanes),
+`location`, `workMode`, and the `feed` budget. Use every lane; adjacent always
+runs; do not hard-code a technology or a country.
 
-For each family, build one query:
+For each lane, build one query:
 
-- `<family.query> <workMode> <location>`, omitting `location` when it is
+- `<lane.query> <workMode> <location>`, omitting `location` when it is
   `Remote` (avoid "remote Remote").
 - If the post language is Spanish, the Spanish alias is the fallback. If it is
   English, the English query is primary.
-- If the family's primary yields fewer than 3 genuine hiring posts, run its
-  first alias once.
+- If the lane yields fewer than 3 matched genuine hiring posts, run its first
+  alias once.
 
 Examples for a React/Argentina profile (illustrative, not defaults):
 
@@ -68,13 +75,14 @@ Examples for a React/Argentina profile (illustrative, not defaults):
 
     https://www.linkedin.com/search/results/content/?keywords=<encoded>&datePosted=%22past-week%22&sortBy=%22date_posted%22
 
-LinkedIn has no 48-hour content filter, so use `past-week` and keep only posts
-whose relative time is `min`, `h`, `1 d`, or `2 d`. Skip `3 d` or older and
-`sem` / `semana`.
+LinkedIn has no hourly content filter, so use `past-week` and keep only posts
+within the run window (from `automation.md` or the manual plan): relative labels
+`min`, `h`, `1 d`, `2 d`, and `3 d` for a 72 h window. Skip older labels. Do not
+cut by calendar day.
 
-Run this once per family, in the plan order. One scroll per family in the
-breadth pass; round-robin extra scrolls for the two depth families until the
-cap or both are exhausted.
+Run this once per lane, in the plan order. One scroll per lane in the breadth
+pass; round-robin extra scrolls for the two depth lanes until the cap or both
+are exhausted.
 
 If a login wall, checkpoint, or challenge appears, stop and report it. Never
 enter credentials.
@@ -99,7 +107,7 @@ const r = await tools.playwright.browser_evaluate({
     const links = Array.from(el.querySelectorAll('a[href]')).map(a => a.href)
     const posted = (text.match(/\\b(\\d+\\s*(?:min|minuto|m|h|hora|d|día|dia|sem|semana))\\b/i) || [''])[0]
     return { text: text.slice(0, 1200), author, posted, links: Array.from(new Set(links.filter(h => /linkedin\\.com\\/jobs|jobs\\.lever\\.co|greenhouse\\.io/.test(h)))).slice(0, 8) }
-  }).filter(p => p.text && /hiring|buscamos|vacante|postulate|sumate|remoto|remote|react|front-?end|typescript|javascript|developer|desarrollador/i.test(p.text))`
+  }).filter(p => p.text && /hiring|buscamos|vacante|postulate|sumate|remoto|remote|developer|desarrollador|engineer|analista|analyst|instructor|docente|profesor|designer|qa/i.test(p.text))`
 })
 return r
 ```
@@ -110,9 +118,19 @@ still empty, report "content search not readable" and stop.
 
 Dedupe by author + first 80 characters of text. Skip posts that are clearly
 candidates looking for work (`#OpenToWork`, "busco trabajo", "open to work"),
-promoted posts, and anything older than 2 days.
+promoted posts, and posts older than the run window (relative labels; no
+calendar cut).
 
 ### 4. Score and classify
+
+Tag each post against its lane. `match` when the title or post text contains
+one of the lane's `matchTerms`; `off` when none match; `uncertain` when the
+only signal is a generic role word. This is the `matchesFamily` rule. A lane
+with 0 matches is empty and gets no depth. Off-family Low posts do not count;
+off-family High/Medium posts are still saved and reported.
+
+If the plan is remote-only and the post text says hybrid or on-site, mark it
+`offMode` and skip it.
 
 For each candidate, extract:
 
@@ -137,21 +155,29 @@ missing field named in the why. Do not open the author's profile.
 
 ### 5. Save High and Medium leads
 
-For each qualifying post, save the text to a file without reading it into
-context:
+For each qualifying post, save the full text to a unique file without reading
+it into context; never use a shared `feed-post.txt` or truncate the return:
 
 ```js
 const r = await tools.playwright.browser_evaluate({
   target: '<the result card for this post>',
   function: "() => document.querySelector('<selector>')?.innerText ?? ''",
-  filename: ".playwright-mcp/feed-post.txt"
+  filename: ".playwright-mcp/feed-<slug>.txt"
 })
 return "saved"
 ```
 
+Before saving a lead, check work mode:
+
+    npx tsx scripts/work-mode.ts --file .playwright-mcp/feed-<slug>.txt
+
+If the plan is remote-only and the output is `hybrid` or `on-site`, mark the
+post `offMode` and do not write a lead or a feed file. `not stated` is not a
+match: review the text or ask Coach.
+
 Then:
 
-    npx tsx scripts/save-feed.ts --file .playwright-mcp/feed-post.txt \
+    npx tsx scripts/save-feed.ts --file .playwright-mcp/feed-<slug>.txt \
       --company "<company>" --role "<role>" --author "<author>" \
       --fit "<High|Medium>" --why "<one line>" \
       [--email "<address>"] [--url "<post url>"] \
@@ -208,10 +234,16 @@ Open at most 2 linked job postings. For the rest, return the apply link and
 
 For a LinkedIn job, Greenhouse, Lever, or a short link that resolves to one:
 
-1. Open the link and extract the posting body to `.playwright-mcp/posting.txt`.
-2. `npx tsx scripts/save-posting.ts --file .playwright-mcp/posting.txt --company "<company>" --role "<role>" --url "<apply url>"`.
-3. Run the stack check on the new `posting.md`.
-4. Return the folder path and `apply` / `apply-external` in the report, so
+1. Open the link and extract the full posting body to a unique
+   `.playwright-mcp/posting-<slug>.txt`; the page function must return the full
+   `innerText`, never a truncated preview. Never use a shared `posting.txt`.
+2. Run `npx tsx scripts/work-mode.ts --file .playwright-mcp/posting-<slug>.txt`.
+   If remote-only and the output is hybrid/on-site, mark the lead `offMode` and
+   stop; do not save or apply.
+3. `npx tsx scripts/save-posting.ts --file .playwright-mcp/posting-<slug>.txt --company "<company>" --role "<role>" --url "<apply url>"`.
+4. Run the stack check on the new `posting.md`; if `stackUnverified`, read the
+   posting and list the required technologies before calling a High.
+5. Return the folder path and `apply` / `apply-external` in the report, so
    Coach can run the automatic apply flow.
 
 If the post asks for a DM/MP (`MP requested: yes`), draft it with `outreach`
@@ -226,15 +258,18 @@ action. Outreach is a separate, draft-only skill.
 
 Return compact:
 
-- Per family: query, alias used, scrolls, posts, leads, and whether it was
-  exhausted or stopped by a cap.
-- Genuine hiring posts; High/Medium/Low counts.
+- Per lane: query, alias used, scrolls, posts, matched, off-family, leads, and
+  whether it was exhausted, empty, or stopped by a cap.
+- Genuine hiring posts; High/Medium/Low counts; `offMode` and
+  `windowUncertain` counts.
 - Low contacts logged to `job-history.md` without a `feed/` file or card.
 - Shortlist rows: role — company/author — location — post URL or "not
   available" — apply URL — fit — why — feed file or job folder.
 - MP drafts when the post requested one: recipient, file path, and that it is
   not sent.
-- Saved leads, skipped duplicates/Low/old/promoted, cap skips.
+- Saved leads, skipped duplicates/Low/old/promoted/off-mode, cap skips.
+- Stack check for linked job postings: `requiredNotInStack`,
+  `optionalNotInStack`, `mentionedNotInStack`, `stackUnverified`.
 - Budget caps hit: what is saved, what is "not saved: cap", and what remains.
 - Any login wall, unreadable search, or failed extraction.
 
@@ -243,8 +278,8 @@ Return compact:
 If the user explicitly asks to scan the home feed, use
 `https://www.linkedin.com/feed/` with selector
 `div[data-testid="mainFeed"] div[role="listitem"]` and scroll `main` with
-`main.scrollBy(0, 800)`. The home feed is sparse; apply the same plan
-families, 48-hour window, High/Medium save rule, and Low contact rule.
+`main.scrollBy(0, 800)`. The home feed is sparse; apply the same lanes, run
+window, High/Medium save rule, and Low contact rule.
 
 ## Rules
 

@@ -25,12 +25,15 @@ import { resolveDataDir } from "../lib/data-dir.ts"
 import {
   appendHistory,
   ensureJobFolder,
+  filterCompanyTitleDuplicates,
   filterNew,
+  seenCompanyTitleKeys,
   seenJobKeys,
   todayIso,
   type FitVerdict,
   type HistoryRecord,
 } from "../lib/jobstore.ts"
+import { parseWorkPreference } from "../lib/work-mode.ts"
 import { fail, flagValue } from "./args.ts"
 
 const SCRIPT = "history"
@@ -110,9 +113,10 @@ async function main(): Promise<void> {
     const file = flagValue(SCRIPT, args, "--file")
     if (file === undefined) return fail(SCRIPT, "usage: filter --file <candidates.json>")
     const candidates = asCandidateList(await readJson(file))
+    const dataDir = resolveDataDir()
     const seen = await seenJobKeys()
-    const index = await readAppliedIndex(resolveDataDir())
-    const fresh = filterNew(candidates, seen).filter((candidate) => {
+    const index = await readAppliedIndex(dataDir)
+    const exact = filterNew(candidates, seen).filter((candidate) => {
       const url =
         typeof candidate["url"] === "string"
           ? candidate["url"]
@@ -127,6 +131,13 @@ async function main(): Promise<void> {
         }) === null
       )
     })
+    const preferences = await fs
+      .readFile(path.join(dataDir, "preferences.md"), "utf8")
+      .catch(() => "")
+    const fresh =
+      parseWorkPreference(preferences).workMode === "remote"
+        ? filterCompanyTitleDuplicates(exact, await seenCompanyTitleKeys())
+        : exact
     console.log(JSON.stringify(fresh))
     return
   }

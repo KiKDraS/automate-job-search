@@ -4,13 +4,14 @@
  *
  * Usage:
  *   npx tsx scripts/linkedin.ts search-url --keywords "<terms>" [--location "<place>"]
- *     [--posted 24h|48h|week|month] [--mode on-site|remote|hybrid]
+ *     [--posted 24h|48h|72h|3d|1w|week|month] [--posted-hours 1..720]
+ *     [--mode on-site|remote|hybrid]
  *     [--level internship|entry|associate|mid-senior|director|executive]
  *     [--easy-apply] [--recent]
  *   npx tsx scripts/linkedin.ts guest-search-url --keywords "<terms>"
- *     [--location "<place>"] [--posted 24h|48h|week|month]
- *     [--mode on-site|remote|hybrid] [--level ...] [--easy-apply] [--recent]
- *     [--start 0|10|20|30…]
+ *     [--location "<place>"] [--posted 24h|48h|72h|3d|1w|week|month]
+ *     [--posted-hours 1..720] [--mode on-site|remote|hybrid] [--level ...]
+ *     [--easy-apply] [--recent] [--start 0|10|20|30…]
  *
  *   npx tsx scripts/linkedin.ts job-id <url>
  *   npx tsx scripts/linkedin.ts normalize-job <url>
@@ -22,18 +23,17 @@ import {
   isValidGuestStart,
   jobIdFromUrl,
   normalizeJobUrl,
+  parsePostedWindow,
   stripSalaryFilter,
   type ExperienceLevel,
   type GuestSearchParams,
   type JobSearchParams,
-  type PostedWithin,
   type WorkMode,
 } from "../lib/linkedin-url.ts"
 import { fail, valueAfter } from "./args.ts"
 
 const SCRIPT = "linkedin"
 
-const POSTED: readonly string[] = ["24h", "48h", "week", "month"]
 const MODES: readonly string[] = ["on-site", "remote", "hybrid"]
 const LEVELS: readonly string[] = [
   "internship",
@@ -60,8 +60,24 @@ function searchUrl(args: string[], guest: boolean): void {
         break
       case "--posted": {
         const value = valueAfter(SCRIPT, args, i, flag)
-        if (!POSTED.includes(value)) return fail(SCRIPT, `invalid --posted: ${value} (${POSTED.join("|")})`)
-        params.postedWithin = value as PostedWithin
+        const hours = parsePostedWindow(value)
+        if (hours === null) {
+          return fail(
+            SCRIPT,
+            `invalid --posted: ${value} (24h|48h|72h|3d|1w|week|month)`,
+          )
+        }
+        params.postedHours = hours
+        i++
+        break
+      }
+      case "--posted-hours": {
+        const value = valueAfter(SCRIPT, args, i, flag)
+        const hours = Number(value)
+        if (!Number.isInteger(hours) || hours < 1 || hours > 720) {
+          return fail(SCRIPT, `invalid --posted-hours: ${value} (1..720)`)
+        }
+        params.postedHours = hours
         i++
         break
       }

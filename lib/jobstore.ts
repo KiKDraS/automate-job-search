@@ -68,6 +68,15 @@ export function duplicateKey(
     .join("|")
 }
 
+/** Company + title only; used for remote-only city variants. */
+export function companyTitleKey(
+  record: Pick<HistoryRecord, "title" | "company">,
+): string {
+  return [record.company, record.title]
+    .map((part) => part.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim())
+    .join("|")
+}
+
 export function jobFolderName(company: string, role: string, date: string): string {
   return `${slugify(company)}-${slugify(role)}-${date}`
 }
@@ -171,6 +180,30 @@ export function filterNew<T extends Pick<HistoryRecord, "title" | "company" | "l
   const out: T[] = []
   for (const candidate of candidates) {
     const key = duplicateKey(candidate)
+    if (seen.has(key) || batch.has(key)) continue
+    batch.add(key)
+    out.push(candidate)
+  }
+  return out
+}
+
+/** Company+title keys already present in history (remote-only city dedupe). */
+export async function seenCompanyTitleKeys(): Promise<Set<string>> {
+  const keys = new Set<string>()
+  for (const section of await readHistory()) {
+    for (const record of section.records) keys.add(companyTitleKey(record))
+  }
+  return keys
+}
+
+/** Collapse city variants of the same company+title for remote-only searches. */
+export function filterCompanyTitleDuplicates<
+  T extends Pick<HistoryRecord, "title" | "company">,
+>(candidates: readonly T[], seen: ReadonlySet<string>): T[] {
+  const batch = new Set<string>()
+  const out: T[] = []
+  for (const candidate of candidates) {
+    const key = companyTitleKey(candidate)
     if (seen.has(key) || batch.has(key)) continue
     batch.add(key)
     out.push(candidate)

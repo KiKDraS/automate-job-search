@@ -25,6 +25,18 @@ steps in order; use the exact commands.
 - Posting bodies go to files via the `filename` parameter, never into context.
 - Never read `job-history.md`; use `scripts/history.ts`.
 
+## Budget
+
+- Max 4 keyword sets. Use the most specific target roles from
+  `preferences.md`; do not run a separate query for every synonym.
+- Max 3 pages per set (`--start 0`, `25`, `50`), 60 cards per set, 150 unique
+  cards total.
+- Max 5 full postings opened. Score from listing data; open only High/Medium
+  fits. If more than 5 qualify, save the first 5 and mark the rest `deferred`.
+- A budget cap is a hard stop. Stop at the first of: 4 sets, 150 cards, 5
+  postings, an empty page, or a 429/999/login wall. Report partial results and
+  the `candidates.json` path; never restart.
+
 ## Steps
 
 ### 1. Resolve paths and load context
@@ -41,7 +53,7 @@ Discovery uses the **guest search API**, not the authenticated
 `/jobs/search/` page. The guest API has no session, no salary facet, and does
 not redirect to `/jobs/search-results/`.
 
-For each keyword set:
+For each keyword set, within the budget:
 
     npx tsx scripts/linkedin.ts guest-search-url --keywords "<terms>" --location "<place>" --posted 48h --mode remote --recent --start 0
 
@@ -49,9 +61,10 @@ Use `--posted 48h` for every run. This is a hard limit: only postings
 published in the last 48 hours. Do not widen to week or month unless the user
 explicitly asks for an exception.
 
-Paginate with `--start 25` and `--start 50`. Stop at 60 cards, at the first
-page with no cards, or on HTTP 429/999. Do not use `search-url` for discovery;
-the authenticated search UI is only for opening a job and applying.
+Paginate with `--start 25` and `--start 50`. Stop at the per-set or total cap,
+at the first page with no cards, or on HTTP 429/999. Do not use `search-url`
+for discovery; the authenticated search UI is only for opening a job and
+applying.
 
 Never add `f_SAL`: the builder deletes it and the guest endpoint does not have
 a salary facet. If a copied URL carries it, run `linkedin.ts clean-url`; if it
@@ -141,6 +154,10 @@ listing data first; do not open postings yet.
 
 ### 6. Save postings as you go (High and Medium fits)
 
+Open at most 5 postings. If more High/Medium fits qualify, save the first 5
+and list the rest as `deferred` with title, company, location, URL, fit, and
+why. Do not open or append deferred fits.
+
 For each High or Medium fit, one `execute` call per posting that saves the body
 to a file. Prefer the guest posting endpoint so reading does not depend on the
 authenticated UI:
@@ -185,9 +202,14 @@ application. The check is advisory; the fit scorer decides.
 
 If a posting shows a login wall or is gone, note it and continue.
 
-### 7. Append history (the filtered new candidates)
+### 7. Append history (saved and deferred)
 
 Use the records from step 4's `filter` output — not the raw candidate list.
+Exclude only `deferred` High/Medium fits: leaving them out of `job-history.md`
+lets the next search open them; `history.ts filter` would otherwise drop them
+before they get a folder. Append the saved/opened candidates and the
+Low/unresolved ones.
+
 Write `<data dir>/.tmp/section.json`:
 
 ```json
@@ -221,8 +243,11 @@ Return to Coach:
 - Anything skipped or failed (login walls, missing postings).
 - Stack check for each saved fit: `requiredNotInStack`, `optionalNotInStack`,
   and `candidates`; a missing primary stack belongs in the why.
-- If you hit the step limit, report the partial result: what is saved, what
-  is missing, and the `candidates.json` path. Do not restart the search.
+- Deferred High/Medium: title — company — location — URL — fit — why. Do not
+  save a folder or append them to history.
+- If you hit the budget or step limit, report the partial result: what is
+  saved, what is deferred or missing, and the `candidates.json` path. Do not
+  restart the search.
 - Verify saved folders with `read`/`glob`. Never re-run `save-posting` just
   to check a folder.
 

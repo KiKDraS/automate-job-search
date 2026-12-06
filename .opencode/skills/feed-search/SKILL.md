@@ -17,13 +17,20 @@ search with the target roles plus Argentina/remote terms, filtered to the last
 - The user's target keywords. If absent, derive them from `preferences.md`.
 - Browser: the LinkedIn session is already logged in (`browser-setup.md`).
 
-## Caps
+## Budget
 
-- Maximum 10 scrolls and 60 posts per run.
-- Save at most 20 leads per run. Save High and Medium always; save a Low post
-  only when it publishes an email address, marked `Low` with `email contact`
-  in the why. If more qualify, keep the newest and report the rest as
-  "not saved: cap".
+- Max 2 queries: the primary, then the secondary only if the primary yields
+  fewer than 3 genuine hiring posts.
+- Max 10 scrolls, 60 posts scanned, 10 leads saved, 2 linked job postings
+  opened. Scroll and extract in ONE `execute` call: that is one step.
+- Save High and Medium always; save a Low post only when it publishes an email
+  address, marked `Low` with `email contact` in the why. If more qualify, keep
+  the newest and report the rest as "not saved: cap".
+- Read result cards only. Do not open author profiles or post detail pages;
+  cut by role keywords, date, promoted, and #OpenToWork before scoring.
+- A budget cap is a hard stop. Stop at the first of: 2 queries, 10 scrolls, 60
+  posts, 10 leads, 2 postings, or a login wall. Report partial results and
+  saved paths; never restart.
 - No raw result snapshots. Extract with a scoped selector; save post bodies to
   files with `filename`.
 - No engagement actions of any kind.
@@ -78,6 +85,7 @@ enter credentials.
 
 The content results use `main div[role="listitem"]`; the page scrolls inside
 `main`, not `window`. Scroll to `scrollHeight - 300`, not the absolute bottom.
+Put the scroll, wait, and extraction in ONE `execute` call; that is one step.
 
 Scroll, wait, then extract:
 
@@ -194,6 +202,9 @@ Then:
 
 ### 7. If the post links to a job, save the posting
 
+Open at most 2 linked job postings. For the rest, return the apply link and
+`apply`/`apply-external` so the user or the next run can open it.
+
 For a LinkedIn job, Greenhouse, Lever, or a short link that resolves to one:
 
 1. Open the link and extract the posting body to `.playwright-mcp/posting.txt`.
@@ -221,6 +232,7 @@ Return compact:
 - MP drafts when the post requested one: recipient, file path, and that it is
   not sent.
 - Saved leads, skipped duplicates/Low/old/promoted, cap skips.
+- Budget caps hit: what is saved, what is "not saved: cap", and what remains.
 - Any login wall, unreadable search, or failed extraction.
 
 ## Home feed mode (only when asked)

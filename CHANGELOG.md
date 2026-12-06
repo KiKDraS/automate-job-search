@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Every full search runs as two independent job-scout rounds: job search
+  first, feed search second. Each has its own budget (4 queries / 150 cards /
+  5 postings for jobs; 2 queries / 10 scrolls / 10 leads / 2 postings for
+  feed), and a cut job round never skips the feed. High/Medium fits left
+  unopened by the posting cap are reported as `deferred` and not appended to
+  `job-history.md`, so the next search can open them. Both rounds finish
+  before auto-apply. `check:skills` guards the contract; `SPEC.md` records it.
+
 ## [0.23.2] - 2026-12-01
 
 ### Fixed

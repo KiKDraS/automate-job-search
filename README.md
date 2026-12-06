@@ -91,15 +91,17 @@ result; you never need to address a subagent directly.
    end — whether to enable the daily search. It shows the profile for approval
    before any search uses it. Later launches offer search, report, artifacts,
    apply, presence, and schedule in the same menu.
-2. **Search.** `/job/search` looks at LinkedIn postings from the last 48 hours
-   and, in the same round, scans the feed for hiring posts. Discovery uses
-   LinkedIn's guest jobs API, so the signed-in salary filter cannot narrow the
-   results; the LinkedIn login is only used to open a job and apply. Scheduled
-   runs use a **headless** browser, so the search does not take over the
-   screen. Coach shows the plan, waits for your OK, then scores fit, saves
-   High/Medium postings and leads, tailors the resume, applies to Medium/High
-   fits, and logs every submission. Say “solo empleos” or “only jobs” to skip
-   the feed. Use `/job/feed-search` when you want the feed scan alone.
+2. **Search.** `/job/search` runs two separate rounds: the job search for
+   LinkedIn postings from the last 48 hours, then the feed search for hiring
+   posts. Each round has its own budget, so a long job search does not skip the
+   feed. Discovery uses LinkedIn's guest jobs API, so the signed-in salary
+   filter cannot narrow the results; the LinkedIn login is only used to open a
+   job and apply. Scheduled runs use a **headless** browser, so the search does
+   not take over the screen. Coach shows the plan, waits for your OK, then
+   scores fit, saves High/Medium postings and leads, tailors the resume,
+   applies to Medium/High fits, and logs every submission. Say “solo empleos”
+   or “only jobs” to skip the feed. Use `/job/feed-search` when you want the
+   feed scan alone.
 3. **Review.** Open `<data dir>/applications.md` to see what was sent, where,
    and with which fit. Each job folder has an `applied.md` with the exact
    fields and answers.

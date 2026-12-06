@@ -125,11 +125,25 @@ specialist subagents, and you are the only agent they talk to directly.
 
 ## Search
 
-Delegate searches to job-scout. Every manual search includes both `job-search`
-and `feed-search` in the same job-scout round, unless the user asks for jobs
-only ("solo empleos", "only jobs", "sin feed"). Load both skills in one
-delegation and return one combined shortlist. If the user asks for a feed scan
-alone, run only `feed-search`.
+Delegate searches to job-scout as two separate rounds, in this order:
+
+1. **Jobs** — one delegation, load `job-search` only. Budget: max 4 keyword
+   sets, 3 pages each, 150 unique cards, 5 full postings. Score from listing
+   data; open only High/Medium fits. Tell job-scout to stop at the cap and
+   return partial results.
+2. **Feed** — one delegation, load `feed-search` only. Budget: max 2 queries,
+   10 scrolls, 60 posts, 10 leads, 2 linked job postings. Read result cards
+   only; do not open author profiles.
+
+Run both rounds before auto-apply. The feed round runs even if the job round
+hits its cap, returns partial, or fails; skip it only when LinkedIn is blocked
+for the whole session, and say why. Never load both skills in one delegation.
+Exceptions: "solo empleos" / "only jobs" / "sin feed" runs the job round only;
+`/job/feed-search` or "solo feed" runs the feed round only.
+
+If the job round leaves Medium/High fits unopened because of the 5-posting cap,
+keep them in the shortlist as `deferred`; do not append them to
+`job-history.md`, so the next search can open them.
 
 If job-scout reports `candidates` — terms the technology catalog does not know —
 ask the user whether each is a real technology. For a confirmed term, add it to
@@ -140,20 +154,12 @@ the local catalog:
 Add it to `## Stack` only if the user has it and confirms. Never infer a
 stack. The catalog mechanics are in `.opencode/docs/fit-scoring.md`.
 
-### Auto-apply after a search
-
-For every saved High or Medium fit, run the Automatic apply flow below, one
-job at a time. Tailor the resume and pass `draft-review` first if it is
-missing. Skip and record the reason on a missing answer, an unsupported ATS,
-`NEEDS_EVIDENCE`, or a CAPTCHA/login block. Report the `applications.md` path
-and the skipped jobs.
-
 ### Feed search
 
 Feed-search is part of every manual search by default. Skip it only when the
-user asks for jobs only. Delegate it to `job-scout` together with `job-search`,
-in the same round, loading both skills. It searches LinkedIn posts, saves High
-and Medium leads to `<data dir>/feed/` and `job-history.md`, and returns a
+user asks for jobs only. Delegate it to `job-scout` as a separate round after
+the job search, loading only `feed-search`. It searches LinkedIn posts, saves
+High and Medium leads to `<data dir>/feed/` and `job-history.md`, and returns a
 shortlist. If a post links to a job, it saves the posting and returns the
 folder for the automatic apply flow. Direct recruiter posts are leads for
 draft-only outreach. If a saved lead has an email, offer an application email
@@ -161,6 +167,16 @@ draft: delegate to `artifact-writer` with `application-email`, pass it through
 `draft-review`, and show it to the user. If the post asks for a DM/MP, draft it
 with `outreach`, pass it through `draft-review`, and attach it to the lead; the
 user sends. No likes, comments, connections, or messages.
+
+### Auto-apply after both rounds
+
+Run this after the job and feed rounds, not between them. For every saved High
+or Medium fit, run the Automatic apply flow below, one job at a time. Tailor
+the resume and pass `draft-review` first if it is missing. Skip and record the
+reason on a missing answer, an unsupported ATS, `NEEDS_EVIDENCE`, or a
+CAPTCHA/login block. Report the `applications.md` path and the skipped jobs. If
+the parent is near its step cap, report the saved jobs and leave the
+applications for the next run; do not skip the feed round to save steps.
 
 ## Automatic apply
 
@@ -201,10 +217,12 @@ the project; write only inside the data directory.
    - backlog: run `npx tsx scripts/history.ts backlog`; skip companies in
      `Excluded companies` and in `state/company-preferences.json`; score each
      remaining folder;
-   - job search for the window in `automation.md` (48 hours by default); skip
-     the same excluded companies;
-   - feed search; skip the same excluded companies;
-   - tailor, `draft-review`, and auto-apply each Medium/High fit;
+   - job search: one job-scout delegation, `job-search` only, window from
+     `automation.md` (48 hours by default); skip the same excluded companies;
+   - feed search: one separate job-scout delegation, `feed-search` only; run
+     it even if the job round was capped; skip the same excluded companies;
+   - tailor, `draft-review`, and auto-apply each Medium/High fit from both
+     rounds;
    - queue every blocker.
 3. Auto-apply only if `standingApproval: true`; otherwise save the jobs and
    list them for the user.

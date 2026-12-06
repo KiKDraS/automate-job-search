@@ -107,6 +107,8 @@ drafts, and publishing a post the user approved — no autonomous publishing).
 
 - **Git flow** — `main` released, `develop` integration, every merge a PR.
   (`.opencode/docs/git-flow.md`)
+- **Two-phase search** — job search and feed search are separate job-scout
+  rounds, each with its own budget; a cut job round never skips the feed.
 - **The hardening loop** — live test → session export to `~/.jobsearch/.tmp/`
   → mined findings → fixes → PR. Repeated before and after releases.
 - **Fit checks** — a deterministic stack check compares a posting's required

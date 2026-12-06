@@ -77,6 +77,9 @@ revision.
 Agents declare `steps` limits so a weak model cannot loop indefinitely. When
 an agent nears its cap it stops and reports, rather than thrashing.
 
+Searches run as two independent subagent rounds (jobs, then feed), each with
+its own budget. A cut job round never consumes the feed round's budget.
+
 Scheduled runs are capped by `maxRuntimeMinutes` and the agent step budget.
 Unfinished jobs go to `<data dir>/state/pending-search.json`; the next run or
 `/job/retry` continues them. No infinite loops.

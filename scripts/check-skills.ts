@@ -10,6 +10,8 @@
  *   - a text-producing skill or agent missing the `writing-style.md` reference
  *   - the welcome/first-run contract missing from SPEC.md, coach.md,
  *     lib/greeting.ts, lib/setup.ts, scripts/data-dir.ts, or the TUI plugin
+ *   - the two-phase search contract missing from coach.md, job-scout.md,
+ *     the search skills, or SPEC.md
  *
  * Warnings (exit 0):
  *   - description over the token-economy budget (~40 words)
@@ -81,6 +83,38 @@ const WELCOME_CONTRACT = [
   },
 ]
 
+const SEARCH_CONTRACT = [
+  {
+    file: ".opencode/agents/coach.md",
+    anchors: [
+      "two separate rounds",
+      "Never load both skills in one delegation",
+      "Run both rounds before auto-apply",
+      "deferred",
+    ],
+  },
+  {
+    file: ".opencode/agents/job-scout.md",
+    anchors: [
+      "one browser phase per delegation",
+      "exactly one of `job-search` or `feed-search`",
+      "`## Budget`",
+    ],
+  },
+  {
+    file: ".opencode/skills/job-search/SKILL.md",
+    anchors: ["## Budget", "150 unique", "5 full postings", "deferred"],
+  },
+  {
+    file: ".opencode/skills/feed-search/SKILL.md",
+    anchors: ["## Budget", "10 scrolls", "10 leads", "2 linked job postings"],
+  },
+  {
+    file: "SPEC.md",
+    anchors: ["Two-phase search"],
+  },
+]
+
 function extractFrontmatter(source: string): string | null {
   if (!source.startsWith("---\n") && !source.startsWith("---\r\n")) {
     return null
@@ -130,6 +164,32 @@ async function walkMarkdown(dir: string, out: string[] = []): Promise<string[]> 
     }
   }
   return out
+}
+
+interface AnchorContract {
+  file: string
+  anchors: readonly string[]
+}
+
+async function checkContract(
+  label: string,
+  contract: readonly AnchorContract[],
+  problems: string[],
+): Promise<void> {
+  for (const entry of contract) {
+    let source: string
+    try {
+      source = await fs.readFile(path.resolve(ROOT, entry.file), "utf8")
+    } catch {
+      problems.push(`${entry.file}: missing (${label} contract)`)
+      continue
+    }
+    for (const anchor of entry.anchors) {
+      if (!source.includes(anchor)) {
+        problems.push(`${entry.file}: ${label} contract is missing \`${anchor}\``)
+      }
+    }
+  }
 }
 
 async function main(): Promise<void> {
@@ -224,21 +284,9 @@ async function main(): Promise<void> {
     }
   }
 
-  // ---- welcome contract ----
-  for (const entry of WELCOME_CONTRACT) {
-    let source: string
-    try {
-      source = await fs.readFile(path.resolve(ROOT, entry.file), "utf8")
-    } catch {
-      problems.push(`${entry.file}: missing (welcome contract)`)
-      continue
-    }
-    for (const anchor of entry.anchors) {
-      if (!source.includes(anchor)) {
-        problems.push(`${entry.file}: welcome contract is missing \`${anchor}\``)
-      }
-    }
-  }
+  // ---- contracts ----
+  await checkContract("welcome", WELCOME_CONTRACT, problems)
+  await checkContract("search", SEARCH_CONTRACT, problems)
 
   // ---- report ----
   if (ids.length === 0 && seenRefs.size === 0) {

@@ -31,7 +31,7 @@ Never add `f_SAL` in the builder.
 ## Guest search API
 
 `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search`
-accepts the same parameters as the Jobs search URL plus `start` (0, 25, 50…).
+accepts the same parameters as the Jobs search URL plus `start` (0, 10, 20…).
 It has no session, no salary facet, and returns an HTML fragment with list
 items:
 
@@ -43,8 +43,8 @@ items:
 - Posted: `time[datetime]`.
 
 Canonicalize every ID to `https://www.linkedin.com/jobs/view/<id>/`. Paginate
-with `start` in steps of 25; cap at 60 cards per run. 429/999 or a
-login/challenge page means stop and report — do not retry in a loop.
+with `start` in steps of 10; cap at the job-search budget (150 cards). 429/999
+or a login/challenge page means stop and report — do not retry in a loop.
 
 The guest API is discovery only. The authenticated browser is used to open the
 canonical job URL and apply (Easy Apply). A guest result does not grant an

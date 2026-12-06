@@ -18,7 +18,8 @@ only the returned value enters context.
   extract together, return only compact data.
 - Never let snapshots or raw page text enter the conversation; write large
   output to files (`filename` parameter) and read selectively.
-- One page at a time; result caps per run (default 25 listings).
+- One page at a time; the guest API returns 10 listings per page. Cap results
+  per run with the search budget.
 
 ## Profile and login
 
@@ -68,7 +69,7 @@ profile page.
 - Use `browser_find` to locate specific elements or text.
 - Use `browser_evaluate` with a **narrow, scoped selector** to extract only
   the needed fields (title, company, location, URL, salary, posted date).
-- Cap extraction: first N results (default 25), never "all".
+- Cap extraction: first N results (default 10 per guest page), never "all".
 - Prefer `filename` parameters to save large outputs to files, then read
   selectively, when a tool supports it.
 - Detail pages: extract the posting body with a single scoped selector, not

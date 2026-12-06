@@ -34,15 +34,16 @@ steps in order; use the exact commands.
   family without telling Coach; `omitted` means the pool is over the 12-family
   cap and the user must prioritize.
 - Breadth first: page 1 of every family, max 10 cards per family.
-- Depth second: spend the remaining card budget on pages 2–3 of the two
-  families with the most new cards or Medium/High fits.
-- Max 3 pages per family, 150 cards total, 5 full postings. If more than 5
-  postings qualify, save the first 5 and mark the rest `deferred`.
+- Depth second: page the two families with the most new cards or Medium/High
+  fits round-robin at offsets 10, 20, 30… until each is exhausted or the total
+  card budget is used.
+- Max 150 cards total, 5 full postings. If more than 5 postings qualify, save
+  the first 5 and mark the rest `deferred`.
 - Aliases: use the family query. If it returns fewer than 5 cards, try its first
   alias once; report the alias used.
 - A budget cap is a hard stop. Stop at the first of: all families covered, 150
-  cards, 5 postings, an empty page, or a 429/999/login wall. Report per-family
-  counts and the `candidates.json` path; never restart.
+  cards, 5 postings, an empty page for both depth families, or a 429/999/login
+  wall. Report per-family counts and the `candidates.json` path; never restart.
 
 ## Steps
 
@@ -76,10 +77,11 @@ Use `--posted 48h` for every run. This is a hard limit: only postings
 published in the last 48 hours. Do not widen to week or month unless the user
 explicitly asks for an exception.
 
-Paginate with `--start 25` and `--start 50` only for the two depth families,
-after the breadth pass. Stop at the per-family, total, or depth cap, at the
-first page with no cards, or on HTTP 429/999. Do not use `search-url` for
-discovery; the authenticated search UI is only for opening a job and applying.
+Paginate with `--start 10`, `--start 20`, `--start 30`… for the two depth
+families, round-robin, after the breadth pass. Stop when a family returns an
+empty page, at the total 150-card cap, at 5 postings, or on HTTP 429/999. Do
+not use `search-url` for discovery; the authenticated search UI is only for
+opening a job and applying.
 
 Never add `f_SAL`: the builder deletes it and the guest endpoint does not have
 a salary facet. If a copied URL carries it, run `linkedin.ts clean-url`; if it
@@ -100,7 +102,7 @@ const result = await tools.playwright.browser_evaluate({
     const items = Array.from(document.querySelectorAll('li')).filter((li) =>
       li.querySelector('.base-search-card__title')
     )
-    const cards = items.slice(0, 25).map((el) => {
+    const cards = items.slice(0, 10).map((el) => {
       const link = el.querySelector("a.base-card__full-link, a[href*='/jobs/view/']")
       const urn = el.querySelector('[data-entity-urn]')?.getAttribute('data-entity-urn') || ''
       const href = link?.href || ''
@@ -123,8 +125,7 @@ const result = await tools.playwright.browser_evaluate({
 return result
 ```
 
-In the breadth pass, keep the first 10 cards per family; in a depth page, keep
-up to 25.
+Every guest page returns 10 cards; keep all of them.
 
 If the API returns 0 cards, report "guest search empty" and stop. If it returns
 429/999 or a login/challenge page, report "guest search blocked" and stop; do

@@ -10,7 +10,8 @@
  *   npx tsx scripts/linkedin.ts guest-search-url --keywords "<terms>"
  *     [--location "<place>"] [--posted 24h|48h|week|month]
  *     [--mode on-site|remote|hybrid] [--level ...] [--easy-apply] [--recent]
- *     [--start 0|25|50]
+ *     [--start 0|10|20|30…]
+ *
  *   npx tsx scripts/linkedin.ts job-id <url>
  *   npx tsx scripts/linkedin.ts normalize-job <url>
  *   npx tsx scripts/linkedin.ts clean-url <url>
@@ -18,6 +19,7 @@
 import {
   buildGuestSearchUrl,
   buildJobSearchUrl,
+  isValidGuestStart,
   jobIdFromUrl,
   normalizeJobUrl,
   stripSalaryFilter,
@@ -87,8 +89,8 @@ function searchUrl(args: string[], guest: boolean): void {
         if (!guest) return fail(SCRIPT, "--start is only valid for guest-search-url")
         const value = valueAfter(SCRIPT, args, i, flag)
         const start = Number(value)
-        if (!Number.isInteger(start) || start < 0 || start % 25 !== 0) {
-          return fail(SCRIPT, `invalid --start: ${value} (0, 25, 50, …)`)
+        if (!isValidGuestStart(start)) {
+          return fail(SCRIPT, `invalid --start: ${value} (0, 10, 20, 30, …)`)
         }
         params.start = start
         i++

@@ -6,13 +6,14 @@
  * aliases of one family; teaching variants are grouped into one teaching family.
  * The plan is deterministic: agents do not pick a subset of the pool.
  */
+import { GUEST_PAGE_SIZE } from "./linkedin-url.ts"
 import { parseTargetRoles } from "./stack-check.ts"
 
 export const MAX_SEARCH_FAMILIES = 12
 
 export const JOB_BUDGET = {
+  pageSize: GUEST_PAGE_SIZE,
   breadthCardsPerFamily: 10,
-  maxPagesPerFamily: 3,
   maxCards: 150,
   maxPostings: 5,
   depthTop: 2,
@@ -20,7 +21,6 @@ export const JOB_BUDGET = {
 
 export const FEED_BUDGET = {
   breadthPostsPerFamily: 10,
-  depthScrollsPerFamily: 1,
   maxScrolls: 10,
   maxPosts: 90,
   maxLeads: 10,

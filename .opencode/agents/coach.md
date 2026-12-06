@@ -129,16 +129,17 @@ Delegate searches to job-scout as two separate rounds, in this order:
 
 1. **Jobs** — one delegation, load `job-search` only. Run
    `npx tsx scripts/search-plan.ts` at plan time and use every enabled family;
-   breadth is page 1 at max 10 cards per family, then depth on pages 2–3 of the
-   two best families. Max 150 cards, 5 full postings. Score from listing data;
-   open only High/Medium fits. Tell job-scout to stop at the cap and return
-   partial results. If the plan has an `omitted` list, ask the user which
-   families to prioritize before searching.
+   breadth is page 1 at max 10 cards per family, then round-robin pages 10, 20,
+   30… of the two best families until they are exhausted or the 150-card cap is
+   reached. Max 5 full postings. Score from listing data; open only High/Medium
+   fits. Tell job-scout to stop at the cap and return partial results. If the
+   plan has an `omitted` list, ask the user which families to prioritize before
+   searching.
 2. **Feed** — one delegation, load `feed-search` only. Use the same families;
-   one query and one scroll per family, max 10 posts per family, then one extra
-   scroll for the two families with the most hiring posts. Max 10 scrolls, 90
-   posts, 10 leads, 2 linked job postings. Read result cards only; do not open
-   author profiles.
+   one query and one scroll per family, max 10 posts per family, then
+   round-robin extra scrolls for the two best families until the 10-scroll cap
+   or both are exhausted. Max 90 posts, 10 leads, 2 linked job postings. Read
+   result cards only; do not open author profiles.
 
 Run both rounds before auto-apply. The feed round runs even if the job round
 hits its cap, returns partial, or fails; skip it only when LinkedIn is blocked

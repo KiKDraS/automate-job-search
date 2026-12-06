@@ -27,21 +27,31 @@ steps in order; use the exact commands.
 
 ## Budget
 
-- Max 4 keyword sets. Use the most specific target roles from
-  `preferences.md`; do not run a separate query for every synonym.
-- Max 3 pages per set (`--start 0`, `25`, `50`), 60 cards per set, 150 unique
-  cards total.
-- Max 5 full postings opened. Score from listing data; open only High/Medium
-  fits. If more than 5 qualify, save the first 5 and mark the rest `deferred`.
-- A budget cap is a hard stop. Stop at the first of: 4 sets, 150 cards, 5
-  postings, an empty page, or a 429/999/login wall. Report partial results and
-  the `candidates.json` path; never restart.
+- Run `npx tsx scripts/search-plan.ts` once. It returns every enabled family
+  from `preferences.md` (bilingual aliases grouped, teaching grouped), the
+  location/work mode, and the budgets below.
+- Search every family in the plan. Do not cap at four terms and do not drop a
+  family without telling Coach; `omitted` means the pool is over the 12-family
+  cap and the user must prioritize.
+- Breadth first: page 1 of every family, max 10 cards per family.
+- Depth second: spend the remaining card budget on pages 2–3 of the two
+  families with the most new cards or Medium/High fits.
+- Max 3 pages per family, 150 cards total, 5 full postings. If more than 5
+  postings qualify, save the first 5 and mark the rest `deferred`.
+- Aliases: use the family query. If it returns fewer than 5 cards, try its first
+  alias once; report the alias used.
+- A budget cap is a hard stop. Stop at the first of: all families covered, 150
+  cards, 5 postings, an empty page, or a 429/999/login wall. Report per-family
+  counts and the `candidates.json` path; never restart.
 
 ## Steps
 
 ### 1. Resolve paths and load context
 
 - Data directory: `npx tsx scripts/data-dir.ts` (once per run).
+- Run `npx tsx scripts/search-plan.ts` once. It prints the families, location,
+  work mode, and both budgets. Use those families; do not re-derive a smaller
+  set.
 - Read `preferences.md` and `profile.md` once (they are small).
 - Read `Excluded companies` in `preferences.md` and run
   `npx tsx scripts/company.ts excluded`; drop those companies before scoring,
@@ -53,18 +63,23 @@ Discovery uses the **guest search API**, not the authenticated
 `/jobs/search/` page. The guest API has no session, no salary facet, and does
 not redirect to `/jobs/search-results/`.
 
-For each keyword set, within the budget:
+For each family in the plan, within the budget:
 
-    npx tsx scripts/linkedin.ts guest-search-url --keywords "<terms>" --location "<place>" --posted 48h --mode remote --recent --start 0
+    npx tsx scripts/linkedin.ts guest-search-url --keywords "<family.query>" \
+      --location "<plan.location>" --posted 48h --mode "<plan.workMode>" --recent --start 0
+
+Pass `--mode` only when the plan's work mode is `remote`, `hybrid`, or
+`on-site`; omit it when it is `not stated`. If the family's primary returns
+fewer than 5 cards, run the same URL once with its first alias.
 
 Use `--posted 48h` for every run. This is a hard limit: only postings
 published in the last 48 hours. Do not widen to week or month unless the user
 explicitly asks for an exception.
 
-Paginate with `--start 25` and `--start 50`. Stop at the per-set or total cap,
-at the first page with no cards, or on HTTP 429/999. Do not use `search-url`
-for discovery; the authenticated search UI is only for opening a job and
-applying.
+Paginate with `--start 25` and `--start 50` only for the two depth families,
+after the breadth pass. Stop at the per-family, total, or depth cap, at the
+first page with no cards, or on HTTP 429/999. Do not use `search-url` for
+discovery; the authenticated search UI is only for opening a job and applying.
 
 Never add `f_SAL`: the builder deletes it and the guest endpoint does not have
 a salary facet. If a copied URL carries it, run `linkedin.ts clean-url`; if it
@@ -107,6 +122,9 @@ const result = await tools.playwright.browser_evaluate({
 })
 return result
 ```
+
+In the breadth pass, keep the first 10 cards per family; in a depth page, keep
+up to 25.
 
 If the API returns 0 cards, report "guest search empty" and stop. If it returns
 429/999 or a login/challenge page, report "guest search blocked" and stop; do
@@ -230,7 +248,9 @@ retry them or re-add them by hand.
 
 Return to Coach:
 
-- Terms used and guest API URLs (`start` pages).
+- Families used, aliases tried, and guest API URLs (`start` pages).
+- Per family: cards, new, saved, depth pages, and whether it was exhausted or
+  stopped by a cap.
 - Counts: `seen`, `resolved`, `new`, `duplicates`, `unresolved`, and
   High/Medium/Low.
 - Unresolved IDs: title — company — `href` or card selector — reason. If none,

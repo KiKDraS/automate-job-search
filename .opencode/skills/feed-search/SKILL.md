@@ -6,69 +6,62 @@ description: "Search LinkedIn posts for hiring leads that match the user's targe
 # Feed Search
 
 Searches LinkedIn **posts** for hiring leads. The default is LinkedIn content
-search with the target roles plus Argentina/remote terms, filtered to the last
-48 hours. A home-feed scan is available only when the user asks for it.
+search with every enabled target family plus the user's location/work mode,
+filtered to the last 48 hours. A home-feed scan is available only when the
+user asks for it.
 
 ## Inputs
 
 - `<data dir>/profile.md` and `preferences.md` for roles, location, and stack.
   Skip companies listed under `Excluded companies` in `preferences.md` and in
   `state/company-preferences.json` (`npx tsx scripts/company.ts excluded`).
-- The user's target keywords. If absent, derive them from `preferences.md`.
+- The `npx tsx scripts/search-plan.ts` output: families, aliases, location,
+  work mode, and feed budget.
 - Browser: the LinkedIn session is already logged in (`browser-setup.md`).
 
 ## Budget
 
-- Max 2 queries: the primary, then the secondary only if the primary yields
-  fewer than 3 genuine hiring posts.
-- Max 10 scrolls, 60 posts scanned, 10 leads saved, 2 linked job postings
+- Run `npx tsx scripts/search-plan.ts` once. Search every family in the plan;
+  do not hard-code React or Argentina.
+- Breadth: one content query per family, one scroll, max 10 posts per family.
+- Depth: the two families with the most genuine hiring posts or High/Medium
+  fits get one extra scroll each, within the 10-scroll cap.
+- Max 10 scrolls, 90 posts scanned, 10 leads saved, 2 linked job postings
   opened. Scroll and extract in ONE `execute` call: that is one step.
-- Save High and Medium always; save a Low post only when it publishes an email
-  address, marked `Low` with `email contact` in the why. If more qualify, keep
-  the newest and report the rest as "not saved: cap".
+- Aliases: use the family query. If it yields fewer than 3 genuine hiring
+  posts, try its first alias once; report the alias used.
+- Save High and Medium only. Low with an email goes to `job-history.md` only:
+  no `feed/` file and no pending card.
 - Read result cards only. Do not open author profiles or post detail pages;
   cut by role keywords, date, promoted, and #OpenToWork before scoring.
-- A budget cap is a hard stop. Stop at the first of: 2 queries, 10 scrolls, 60
-  posts, 10 leads, 2 postings, or a login wall. Report partial results and
-  saved paths; never restart.
+- A budget cap is a hard stop. Stop at the first of: all families covered, 10
+  scrolls, 90 posts, 10 leads, 2 postings, or a login wall. Report per-family
+  counts and saved paths; never restart.
 - No raw result snapshots. Extract with a scoped selector; save post bodies to
   files with `filename`.
 - No engagement actions of any kind.
 
 ## Steps
 
-### 1. Build the query
+### 1. Build the queries from the plan
 
-Tested against this profile (React/TS front-end, Argentina remote, ~3 years):
-the best query is the English LATAM one.
+Run `npx tsx scripts/search-plan.ts` once. It prints `families`, `location`,
+`workMode`, and the `feed` budget. Use every family; do not hard-code a
+technology or a country.
 
-**Primary (run first):**
+For each family, build one query:
 
-- `React developer LATAM remote`
+- `<family.query> <workMode> <location>`, omitting `location` when it is
+  `Remote` (avoid "remote Remote").
+- If the post language is Spanish, the Spanish alias is the fallback. If it is
+  English, the English query is primary.
+- If the family's primary yields fewer than 3 genuine hiring posts, run its
+  first alias once.
 
-It produced the only front-end-first High fit (Acme, Senior Frontend
-Developer, React/TS, 4+ years, Remote LATAM).
+Examples for a React/Argentina profile (illustrative, not defaults):
 
-**Secondary local sweep:**
-
-- `"buscamos" React remoto Argentina`
-
-It gives more Argentina/LATAM volume, but the in-window posts are mostly
-full-stack with Java, Python, Node, or Kafka. Expect Medium at best.
-
-**Optional variants if the primary yields fewer than 3 hiring posts:**
-
-- `frontend developer LATAM remote`
-- `React frontend LATAM remote`
-
-**Do not use:**
-
-- `"buscamos" desarrollador frontend Argentina` — zero results.
-- `"vacante" React Argentina remoto` — duplicates the Spanish sweep.
-- `frontend developer remoto Argentina` — low volume.
-
-URL-encode the query. Run the primary; if it returns fewer than 3 genuine
-hiring posts, run the secondary once.
+- `React Developer remote Argentina`
+- `Docente de Desarrollo Web remote Argentina`
 
 ### 2. Open the content search
 
@@ -77,6 +70,9 @@ hiring posts, run the secondary once.
 LinkedIn has no 48-hour content filter, so use `past-week` and keep only posts
 whose relative time is `min`, `h`, `1 d`, or `2 d`. Skip `3 d` or older and
 `sem` / `semana`.
+
+Run this once per family, in the plan order. One scroll per family in the
+breadth pass; extra scrolls only for the two depth families.
 
 If a login wall, checkpoint, or challenge appears, stop and report it. Never
 enter credentials.
@@ -95,7 +91,7 @@ await tools.playwright.browser_evaluate({
 })
 await tools.playwright.browser_wait_for({ time: 1 })
 const r = await tools.playwright.browser_evaluate({
-  function: `() => Array.from(document.querySelectorAll('main div[role="listitem"]')).slice(0, 15).map(el => {
+  function: `() => Array.from(document.querySelectorAll('main div[role="listitem"]')).slice(0, 10).map(el => {
     const text = (el.innerText || '').normalize('NFKC').replace(/\\s+/g, ' ').trim()
     const author = (el.querySelector('a[href*="/in/"]')?.innerText || '').trim()
     const links = Array.from(el.querySelectorAll('a[href]')).map(a => a.href)
@@ -137,7 +133,7 @@ Score `High` / `Medium` / `Low` per `.opencode/docs/fit-scoring.md`, using the
 post text and the profile. A post without enough information is `Low`, with the
 missing field named in the why. Do not open the author's profile.
 
-### 5. Save High and Medium leads, plus Low email contacts
+### 5. Save High and Medium leads
 
 For each qualifying post, save the text to a file without reading it into
 context:
@@ -170,9 +166,9 @@ link. Pass `--mp-requested` only when the post asks for a DM/MP; the report
 then adds an "Armar MP" action and Coach drafts it with `outreach` before the
 user sends.
 
-A Low post with an email is saved as a contact lead: `--fit Low` and
-`--why "email contact — <why>"`. It is not an endorsement; the fit stays Low. It writes
-`<data dir>/feed/<date>-<company>-<role>.md`. Never read the saved file back.
+A Low post with an email is **not** saved to `feed/`. Record it only in
+`job-history.md` via step 6, with fit Low and the email in the notes. It is a
+contact record, not a lead card.
 
 ### 6. Append the lead log
 
@@ -200,6 +196,9 @@ Then:
 
 `append` dedupes against `job-history.md` and within the section.
 
+For a Low post with an email, include the address in `notes` and end with
+"no feed file"; do not write a `feed/` file or a pending card.
+
 ### 7. If the post links to a job, save the posting
 
 Open at most 2 linked job postings. For the rest, return the apply link and
@@ -225,8 +224,10 @@ action. Outreach is a separate, draft-only skill.
 
 Return compact:
 
-- Query used, scrolls and posts scanned.
+- Per family: query, alias used, scrolls, posts, leads, and whether it was
+  exhausted or stopped by a cap.
 - Genuine hiring posts; High/Medium/Low counts.
+- Low contacts logged to `job-history.md` without a `feed/` file or card.
 - Shortlist rows: role — company/author — location — post URL or "not
   available" — apply URL — fit — why — feed file or job folder.
 - MP drafts when the post requested one: recipient, file path, and that it is
@@ -240,8 +241,8 @@ Return compact:
 If the user explicitly asks to scan the home feed, use
 `https://www.linkedin.com/feed/` with selector
 `div[data-testid="mainFeed"] div[role="listitem"]` and scroll `main` with
-`main.scrollBy(0, 800)`. The home feed is sparse; keep the same 48-hour,
-High/Medium, and no-engagement rules.
+`main.scrollBy(0, 800)`. The home feed is sparse; apply the same plan
+families, 48-hour window, High/Medium save rule, and Low contact rule.
 
 ## Rules
 

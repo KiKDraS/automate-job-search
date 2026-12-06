@@ -34,6 +34,13 @@ has no client-facing or consulting evidence, Role match is weak and the
 verdict is Low unless `preferences.md` targets that family. A stack overlap
 (React, TypeScript) does not make a consulting role a product role.
 
+## Work mode
+
+The `f_WT` facet is advisory. For a remote-only user, a card or posting body
+that says hybrid, on-site, or in-person is a mismatch even if the search
+returned it. Check the posting body before saving or applying. If the body does
+not state a mode, mark it `uncertain`; do not treat it as remote.
+
 ## Stack check
 
 The check compares the posting's required and optional technologies with the
@@ -57,10 +64,14 @@ not recognize; they are questions for the Coach, not confirmed gaps.
 A required primary-stack gap is a weak Skills dimension; usually Medium at
 most. The check is advisory: the fit scorer decides. A Medium fit may still be
 tailored and applied to, but the resume must not claim the missing stack. If
-`sectionsFound` is false, use `mentioned` as a hint and read the posting; do
-not treat every term as required. When a candidate is real, the Coach asks the
-user whether to add it to their local catalog (and to `## Stack` only if they
-have it).
+`sectionsFound` is false or `stackUnverified` is true, read the posting and
+list the required technologies manually; High is allowed only after that
+verification, otherwise cap at Medium and report the unverified state.
+`mentionedNotInStack` lists technologies in the posting body that are not in
+the declared stack; it is context, not an automatic required gap. If a
+responsibility explicitly asks for one, note it in the why. When a candidate is
+real, the Coach asks the user whether to add it to their local catalog (and to
+`## Stack` only if they have it).
 
 To add a confirmed term:
 
@@ -83,7 +94,8 @@ data directory.
 
 - Never score above the evidence in `profile.md`. Unknown is not strong.
 - Compensation: when unstated, write "not stated"; never estimate as fact.
-- Exclude and log duplicates (same company + title + location), expired
-  postings, and jobs already in `job-history.md` — unless the user asks to see
-  them.
+- Exclude and log duplicates. For remote-only, the same company + title in
+  different cities is one job; for hybrid or on-site, location stays part of
+  the identity. Also exclude expired postings and jobs already in
+  `job-history.md` — unless the user asks to see them.
 - Every verdict carries a one-line "why" and the gap, if any.

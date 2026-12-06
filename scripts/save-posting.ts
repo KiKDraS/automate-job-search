@@ -3,7 +3,7 @@
  * save-posting — move a browser-extracted posting into its job folder.
  *
  * Usage:
- *   npx tsx scripts/save-posting.ts --file <.playwright-mcp/posting.txt>
+ *   npx tsx scripts/save-posting.ts --file <posting-<id>.txt>
  *     --company "<company>" --role "<role>" --url "<url>" [--date YYYY-MM-DD]
  *
  * Reads the file (an artifact of browser_evaluate's `filename` option),
@@ -43,6 +43,11 @@ async function main(): Promise<void> {
   const content = unwrapEvalResult(raw).trim()
   if (content === "") {
     return fail(SCRIPT, `extracted posting is empty (${file})`)
+  }
+  if (content.length < 400) {
+    console.error(
+      `warning: extracted posting is short (${content.length} chars); verify the full body before scoring`,
+    )
   }
 
   const dir = await ensureJobFolder(company, role, date)

@@ -460,10 +460,18 @@ function renderOther(
     card.item.jobFolder === undefined || card.item.jobFolder === ""
       ? ""
       : `<p class="path">${escapeHtml(card.item.jobFolder)}</p>`
+  const meta = [
+    card.item.fit === undefined || card.item.fit === "" ? "" : `Fit: ${card.item.fit}`,
+    card.item.why === undefined || card.item.why === "" ? "" : `Why: ${card.item.why}`,
+  ]
+    .filter((part) => part !== "")
+    .join(" · ")
+  const metaLine = meta === "" ? "" : `<p>${escapeHtml(meta)}</p>`
   return `<article class="card"${cardAttributes(card)}>
   <div class="card-head"><h3>${escapeHtml(card.item.company)} — ${escapeHtml(
     card.item.role,
   )}</h3><span class="chip">${escapeHtml(stageLabel(card.item.stage))}</span></div>
+  ${metaLine}
   <p>${escapeHtml(card.item.action)}</p>
   ${url}
   ${folder}

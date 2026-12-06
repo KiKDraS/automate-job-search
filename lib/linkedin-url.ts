@@ -6,7 +6,7 @@
  * a filter, update that document and this module together.
  */
 
-export type PostedWithin = "24h" | "48h" | "week" | "month"
+export type PostedWithin = "24h" | "48h" | "72h" | "week" | "month"
 export type WorkMode = "on-site" | "remote" | "hybrid"
 export type ExperienceLevel =
   | "internship"
@@ -20,17 +20,33 @@ export interface JobSearchParams {
   keywords: string
   location?: string
   postedWithin?: PostedWithin
+  /** Explicit window in hours; wins over `postedWithin` when both are set. */
+  postedHours?: number
   workMode?: WorkMode
   experience?: ExperienceLevel
   easyApplyOnly?: boolean
   sortRecent?: boolean
 }
 
-const POSTED_WITHIN: Record<PostedWithin, string> = {
-  "24h": "r86400",
-  "48h": "r172800",
-  week: "r604800",
-  month: "r2592000",
+const POSTED_WITHIN_HOURS: Record<PostedWithin, number> = {
+  "24h": 24,
+  "48h": 48,
+  "72h": 72,
+  week: 168,
+  month: 720,
+}
+
+/** Parse a posted window: named values, `72h`, `3d`, `1w`; hours 1–720. */
+export function parsePostedWindow(value: string): number | null {
+  const trimmed = value.trim().toLowerCase()
+  const named = POSTED_WITHIN_HOURS[trimmed as PostedWithin]
+  if (named !== undefined) return named
+  const match = trimmed.match(/^(\d+)([hdw])$/)
+  if (match === null) return null
+  const amount = Number(match[1])
+  const unit = match[2]
+  const hours = unit === "h" ? amount : unit === "d" ? amount * 24 : amount * 168
+  return Number.isInteger(hours) && hours >= 1 && hours <= 720 ? hours : null
 }
 
 const WORK_MODE: Record<WorkMode, string> = {
@@ -63,7 +79,11 @@ export function stripSalaryFilter(input: string): string | null {
 function applySearchParams(url: URL, params: JobSearchParams): void {
   url.searchParams.set("keywords", params.keywords)
   if (params.location) url.searchParams.set("location", params.location)
-  if (params.postedWithin) url.searchParams.set("f_TPR", POSTED_WITHIN[params.postedWithin])
+  if (params.postedHours !== undefined) {
+    url.searchParams.set("f_TPR", `r${params.postedHours * 3600}`)
+  } else if (params.postedWithin) {
+    url.searchParams.set("f_TPR", `r${POSTED_WITHIN_HOURS[params.postedWithin] * 3600}`)
+  }
   if (params.workMode) url.searchParams.set("f_WT", WORK_MODE[params.workMode])
   if (params.experience) url.searchParams.set("f_E", EXPERIENCE[params.experience])
   if (params.easyApplyOnly) url.searchParams.set("f_AL", "true")

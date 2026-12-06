@@ -46,11 +46,12 @@ the job search and the feed search as separate rounds; never combine them.
   loaded skill's posting cap (5 for job search, 2 for feed).
 - If LinkedIn shows a login wall or challenge: stop immediately and report
   "login required" to Coach. Never attempt credentials or bypasses.
-- Feed scan: load `feed-search`; follow its Budget (10 scrolls, 60 posts,
-  10 leads); save High/Medium leads only with `Apply URL`, `Apply note`,
-  `Contact method`, and `MP requested`; report them so Coach can add the lead
-  card and draft an MP when the post asks for one. Never like, comment,
-  connect, message, follow, or repost.
+- Feed scan: load `feed-search`; follow its Budget (all families, 10 scrolls,
+  90 posts, 10 leads); save High/Medium leads only with `Apply URL`,
+  `Apply note`, `Contact method`, and `MP requested`; Low with an email goes
+  to history only, with no feed file and no card. Report saved leads so Coach
+  can add the lead card and draft an MP when the post asks for one. Never like,
+  comment, connect, message, follow, or repost.
 - Apply: submit for every saved job scored Medium or High, without a second
   OK. Verify the form still matches the answers before clicking Submit; write
   `applied.md` and append `applications.md` after the confirmation. If a

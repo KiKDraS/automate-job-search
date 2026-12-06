@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-06
+
+### Added
+
+- `scripts/search-plan.ts` and `lib/search-plan.ts`: a deterministic plan from
+  `preferences.md` that groups bilingual aliases and teaching variants into
+  families and returns every enabled family with the job and feed budgets.
+
+### Changed
+
+- `job-search` and `feed-search` now search every family in the plan, not a
+  fixed set of four. Both run breadth first (10 cards/posts per family) and
+  then depth on the two best families. Job limits: 150 cards, 5 postings.
+  Feed limits: 10 scrolls, 90 posts, 10 leads, 2 postings. Low feed leads with
+  an email go to `job-history.md` only; no `feed/` file and no card.
+- Fit scoring separates product engineering from client-facing consulting,
+  implementation, solutions engineering, and forward-deployed work. A stack
+  overlap alone does not make a consulting role a product role; without
+  client-facing evidence it stays Low unless the user targets that family.
+- `SPEC.md` records profile-adaptive search and `check:skills` guards the
+  all-families, breadth/depth, budget, and role-shape rules.
+
 ## [0.23.3] - 2026-12-06
 
 ### Changed

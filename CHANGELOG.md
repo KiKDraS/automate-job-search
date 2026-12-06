@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-06
+
 ### Fixed
 
 - The guest search builder accepts offsets in steps of 10, matching the API

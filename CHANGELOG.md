@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-08
+
 ### Fixed
 
 - Report lead cards with an email draft now render the full To/Subject/body,

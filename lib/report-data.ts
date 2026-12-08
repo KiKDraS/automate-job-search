@@ -62,6 +62,10 @@ export interface LeadCardData {
   postUrl?: string
   applyNote?: string
   emailAddress?: string
+  email?: EmailDraft
+  mailto?: string
+  attach?: string
+  attachHref?: string
   mpRequested: boolean
   leadPath: string
   cv?: LeadArtifact
@@ -486,6 +490,25 @@ export async function collectReportCards(
         path.join(leadDir, "application-email.md"),
         ...(jobDir === null ? [] : [path.join(jobDir, "application-email.md")]),
       ])
+      const emailSource =
+        emailDraftPath === null
+          ? null
+          : await fs.readFile(emailDraftPath, "utf8").catch(() => null)
+      const draft = emailSource === null ? null : parseEmailDraft(emailSource)
+      const email =
+        draft === null ? null : { ...draft, cc: cleanCc(draft.cc) }
+      const attachRaw = emailSource === null ? undefined : field(emailSource, "Attach")
+      const attach =
+        attachRaw !== undefined && attachRaw !== "—"
+          ? attachRaw.split(" (")[0]?.trim()
+          : undefined
+      const attachPath =
+        attach === undefined || attach === ""
+          ? undefined
+          : path.isAbsolute(attach)
+            ? attach
+            : path.join(dataDir, attach)
+      const attachExists = attachPath !== undefined && (await isFile(attachPath))
       const messageText =
         messagePath === null
           ? undefined
@@ -500,6 +523,13 @@ export async function collectReportCards(
         postUrl: lead.postUrl,
         applyNote: lead.applyNote,
         emailAddress: lead.email,
+        email: email ?? undefined,
+        mailto: email === null ? undefined : buildMailto(email),
+        attach: attach === undefined || attach === "" ? undefined : attach,
+        attachHref:
+          attachPath !== undefined && attachExists
+            ? relativeHref(reportsDir, attachPath)
+            : undefined,
         mpRequested: lead.mpRequested,
         leadPath: targetPath,
         cv:

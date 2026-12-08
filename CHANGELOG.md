@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `mailto:` handoffs now encode spaces as `%20` instead of `+`, so mail clients
+  no longer show plus signs between words in the subject or body. The report
+  server version moves to 8 so `/job/report` reloads the fixed links.
+
 ## [0.25.1] - 2026-12-08
 
 ### Fixed

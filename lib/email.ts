@@ -33,5 +33,8 @@ export function buildMailto(draft: EmailDraft): string {
   const params = new URLSearchParams({ subject: draft.subject, body: draft.body })
   if (draft.cc !== undefined && draft.cc.trim() !== "") params.set("cc", draft.cc)
   const address = encodeURI(draft.to).replaceAll("?", "%3F").replaceAll("#", "%23")
-  return `mailto:${address}?${params.toString()}`
+  // URLSearchParams encodes spaces as `+`, but mail clients do not decode `+`
+  // as a space in a mailto query. Literal plus signs are already `%2B`.
+  const query = params.toString().replaceAll("+", "%20")
+  return `mailto:${address}?${query}`
 }

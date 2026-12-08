@@ -9,6 +9,7 @@
  */
 import path from "node:path"
 import type { PendingState } from "./automation.ts"
+import type { EmailDraft } from "./email.ts"
 import type {
   CompanyPreferences,
 } from "./company-preferences.ts"
@@ -265,44 +266,60 @@ function renderActions(card: ReportCard, options: ReportHtmlOptions): string {
 </div>`
 }
 
+interface EmailContent {
+  draft: EmailDraft
+  mailto: string
+  attach?: string
+  attachHref?: string
+  draftPath: string
+}
+
+function renderEmailContent(
+  content: EmailContent,
+  id: string,
+  options: ReportHtmlOptions,
+): string {
+  const bodyRows = Math.min(24, Math.max(10, content.draft.body.split("\n").length + 2))
+  const cc =
+    content.draft.cc === undefined
+      ? ""
+      : `<br><strong>Cc:</strong> ${escapeHtml(content.draft.cc)} ${copyTextButton(
+          content.draft.cc,
+          "Copiar",
+        )}`
+  const attach =
+    content.attach === undefined
+      ? ""
+      : `<br><strong>Adjuntar:</strong> ${link(
+          mappedHref(content.attachHref, options),
+          content.attach,
+        )}`
+  return `<p><strong>Para:</strong> ${escapeHtml(content.draft.to)} ${copyTextButton(
+    content.draft.to,
+    "Copiar",
+  )}${cc}<br><strong>Asunto:</strong> ${escapeHtml(
+    content.draft.subject,
+  )} ${copyTextButton(content.draft.subject, "Copiar")}${attach}</p>
+  ${textarea(id, content.draft.body, bodyRows)}
+  <div class="actions">${copyButton(id, "Copiar email")}${link(
+    content.mailto,
+    "Abrir en el cliente",
+    "button",
+  )}</div>
+  <p class="path">Draft: ${escapeHtml(content.draftPath)}</p>`
+}
+
 function renderEmail(
   card: EmailCardData,
   index: number,
   options: ReportHtmlOptions,
 ): string {
-  const bodyRows = Math.min(24, Math.max(10, card.draft.body.split("\n").length + 2))
-  const cc =
-    card.draft.cc === undefined
-      ? ""
-      : `<br><strong>Cc:</strong> ${escapeHtml(card.draft.cc)} ${copyTextButton(
-          card.draft.cc,
-          "Copiar",
-        )}`
-  const attach =
-    card.attach === undefined
-      ? ""
-      : `<br><strong>Adjuntar:</strong> ${link(
-          mappedHref(card.attachHref, options),
-          card.attach,
-        )}`
   const actions = renderActions(card, options)
   return `<article class="card"${cardAttributes(card)}>
   <div class="card-head"><h3>${escapeHtml(card.item.company)} — ${escapeHtml(
     card.item.role,
   )}</h3><span class="chip">Email para enviar</span></div>
-  <p><strong>Para:</strong> ${escapeHtml(card.draft.to)} ${copyTextButton(
-    card.draft.to,
-    "Copiar",
-  )}${cc}<br><strong>Asunto:</strong> ${escapeHtml(
-    card.draft.subject,
-  )} ${copyTextButton(card.draft.subject, "Copiar")}${attach}</p>
-  ${textarea(`copy-${index}`, card.draft.body, bodyRows)}
-  <div class="actions">${copyButton(`copy-${index}`, "Copiar email")}${link(
-    card.mailto,
-    "Abrir en el cliente",
-    "button",
-  )}</div>
-  <p class="path">Draft: ${escapeHtml(card.draftPath)}</p>
+  ${renderEmailContent(card, `copy-${index}`, options)}
   ${actions}
 </article>`
 }
@@ -431,6 +448,20 @@ function renderLead(
           "Abrir borrador",
           "button",
         )}</div>`
+  const emailBlock =
+    card.email === undefined || card.mailto === undefined
+      ? ""
+      : `<h4>Email para enviar</h4>${renderEmailContent(
+          {
+            draft: card.email,
+            mailto: card.mailto,
+            attach: card.attach,
+            attachHref: card.attachHref,
+            draftPath: card.emailDraft?.path ?? "",
+          },
+          `lead-email-${index}`,
+          options,
+        )}`
   const post =
     card.postUrl === undefined || card.postUrl === card.applyUrl
       ? ""
@@ -446,6 +477,7 @@ function renderLead(
   ${note}
   <p><strong>Artefactos:</strong> CV: ${cv} · MP: ${mp} · Email: ${email}</p>
   ${message}
+  ${emailBlock}
   <p class="path">Lead: ${escapeHtml(card.leadPath)}</p>
   ${renderActions(card, options)}
 </article>`

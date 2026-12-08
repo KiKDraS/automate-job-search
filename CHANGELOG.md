@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Report lead cards with an email draft now render the full To/Subject/body,
+  mailto, and attachment block, not only a link to the draft file. The report
+  server version moves to 7 so `/job/report` reloads the HTML.
+
 ## [0.25.0] - 2026-12-06
 
 ### Added

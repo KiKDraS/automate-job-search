@@ -2101,6 +2101,60 @@ Adjunto mi CV.
   }
 })
 
+test("collectReportCards puts the email body on a lead card", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "ajs-report-lead-email-"))
+  const reportsDir = path.join(dir, "reports")
+  mkdirSync(reportsDir, { recursive: true })
+  mkdirSync(path.join(dir, "feed"), { recursive: true })
+  mkdirSync(path.join(dir, "resume"), { recursive: true })
+  writeFileSync(path.join(dir, "resume", "base.pdf"), "pdf")
+  writeFileSync(path.join(dir, "feed", "2026-11-19-acme.md"), "# Lead\n")
+  writeFileSync(
+    path.join(dir, "feed", "2026-11-19-acme-email.md"),
+    `# Application email
+
+- To: jobs@acme.test
+- Subject: Application — React Developer
+- Attach: resume/base.pdf
+
+## Body
+
+Hola,
+
+Adjunto mi CV.
+`,
+  )
+  const pending: PendingState = {
+    generatedAt: "2026-11-23T00:00:00.000Z",
+    items: [
+      {
+        company: "Acme",
+        role: "React Developer",
+        url: "mailto:jobs@acme.test",
+        stage: "lead",
+        action: "Send the email",
+        jobFolder: "feed/2026-11-19-acme.md",
+      },
+    ],
+  }
+  try {
+    const cards = await collectReportCards(dir, pending, reportsDir)
+    assert.equal(cards.length, 1)
+    const card = cards[0]
+    assert.ok(card !== undefined && card.kind === "lead")
+    if (card !== undefined && card.kind === "lead") {
+      assert.equal(card.email?.to, "jobs@acme.test")
+      assert.ok(card.email?.body.includes("Adjunto mi CV."))
+      assert.ok(card.mailto?.startsWith("mailto:jobs@acme.test?subject="))
+      assert.equal(card.attach, "resume/base.pdf")
+      assert.equal(card.attachHref, "../resume/base.pdf")
+      assert.ok(card.emailDraft?.path.endsWith("2026-11-19-acme-email.md"))
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test("collectReportCards builds a lead card with apply link, MP and CV", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "ajs-report-lead-"))
   const reportsDir = path.join(dir, "reports")
@@ -2730,6 +2784,15 @@ test("buildReportHtml shows the sent button for a lead with an email draft", () 
         path: "feed/2026-12-01-qph-desarrollador-frontend-con-ia-generativa-email.md",
         href: "../feed/2026-12-01-qph-desarrollador-frontend-con-ia-generativa-email.md",
       },
+      email: {
+        to: "anngie.sanchez@qph.com.ec",
+        subject: "Desarrollador Frontend con IA Generativa — Anahí Foresi",
+        body: "Hola Anngie:\n\nAdjunto mi CV.",
+      },
+      mailto:
+        "mailto:anngie.sanchez@qph.com.ec?subject=Desarrollador+Frontend+con+IA+Generativa",
+      attach: "resume/base.pdf",
+      attachHref: "../resume/base.pdf",
     },
   ]
   const html = buildReportHtml({
@@ -2741,6 +2804,12 @@ test("buildReportHtml shows the sent button for a lead with an email draft", () 
   assert.ok(html.includes("Ya envié el email"))
   assert.ok(html.includes("borrador listo"))
   assert.ok(html.includes("qph-desarrollador-frontend-con-ia-generativa-email.md"))
+  assert.ok(html.includes("Email para enviar"))
+  assert.ok(html.includes("<strong>Para:</strong>"))
+  assert.ok(html.includes("<strong>Asunto:</strong>"))
+  assert.ok(html.includes("Adjunto mi CV."))
+  assert.ok(html.includes("Abrir en el cliente"))
+  assert.ok(html.includes("<strong>Adjuntar:</strong>"))
 })
 
 test("buildReportHtml maps attachments and footer files through fileUrl", () => {

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-12-08
+
 ### Fixed
 
 - `mailto:` handoffs now encode spaces as `%20` instead of `+`, so mail clients

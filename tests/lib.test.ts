@@ -186,8 +186,20 @@ Adjunto mi CV.
   const mailto = buildMailto(draft!)
   assert.ok(mailto.startsWith("mailto:jobs@acme.com?"))
   assert.ok(mailto.includes("subject=Application"))
-  assert.ok(mailto.includes("body=Hola"))
+  assert.ok(mailto.includes("body=Hola%2C%20me%20interesa%20el%20rol."))
+  assert.ok(!mailto.includes("body=Hola+"))
   assert.equal(parseEmailDraft("no fields"), null)
+})
+
+test("buildMailto encodes spaces as %20 and keeps literal plus signs", () => {
+  const mailto = buildMailto({
+    to: "jobs@acme.com",
+    subject: "C++ and React",
+    body: "Hola equipo,\n\nC++ experience.\n\nAdjunto mi CV.",
+  })
+  assert.ok(mailto.includes("subject=C%2B%2B%20and%20React"))
+  assert.ok(mailto.includes("body=Hola%20equipo%2C%0A%0AC%2B%2B%20experience."))
+  assert.ok(!mailto.includes("+"))
 })
 
 test("parseEmailDraft keeps a Cc and buildMailto includes it", () => {
@@ -2030,7 +2042,7 @@ Challenge pending.
       assert.equal(email.draft.subject, "Full Stack application")
       assert.ok(email.draft.body.includes("I am applying for the role."))
       assert.ok(email.mailto.startsWith("mailto:jobs@example.com"))
-      assert.ok(email.mailto.includes("subject=Full+Stack+application"))
+      assert.ok(email.mailto.includes("subject=Full%20Stack%20application"))
       assert.equal(email.attachHref, "../resume/base.pdf")
     }
     const form = cards[1]

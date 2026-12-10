@@ -14,6 +14,7 @@ import type {
   CompanyPreferences,
 } from "./company-preferences.ts"
 import { isCompanyExcluded } from "./company-preferences.ts"
+import { queueStatusLabel, type ApplyQueueState } from "./apply-queue.ts"
 import type { ReportAction } from "./report-actions.ts"
 import type {
   EmailCardData,
@@ -520,6 +521,7 @@ export interface ReportHtmlOptions {
   date: string
   markdown: string
   cards: ReportCard[]
+  queue?: ApplyQueueState
   status?: "completed" | "error"
   model?: string
   reportPath?: string
@@ -650,6 +652,22 @@ export function buildReportHtml(options: ReportHtmlOptions): string {
             : renderOther(card, options),
     )
     .join("\n")
+  const queueItems = (options.queue?.items ?? []).filter(
+    (item) => item.status !== "applied" && item.status !== "skipped",
+  )
+  const queueHtml =
+    queueItems.length === 0
+      ? ""
+      : `<h2>En cola</h2><ul class="queue">${queueItems
+          .map(
+            (item) =>
+              `<li><strong>${escapeHtml(item.company)}</strong> — ${escapeHtml(
+                item.role,
+              )} <span class="muted">[${escapeHtml(item.fit)}] ${escapeHtml(
+                queueStatusLabel(item.status),
+              )}${item.reason === undefined ? "" : ` — ${escapeHtml(item.reason)}`}</span></li>`,
+          )
+          .join("")}</ul>`
   const pending = (options.actions ?? []).filter((action) => action.status === "pending")
   const actionsHtml =
     pending.length === 0
@@ -670,7 +688,12 @@ export function buildReportHtml(options: ReportHtmlOptions): string {
       ? "Modo archivo: las acciones se copian para pegarlas en el chat del agente."
       : "Modo interactivo: las acciones se guardan para que el agente las procese al inicio del próximo turno."
   const statusText = options.status === "error" ? "Run con error" : "Run terminado"
-  const meta = [statusText, `${cards.length} pendiente(s)`, options.model ?? ""]
+  const meta = [
+    statusText,
+    `${cards.length} pendiente(s)`,
+    queueItems.length > 0 ? `${queueItems.length} en cola` : "",
+    options.model ?? "",
+  ]
     .filter((part) => part !== "")
     .join(" · ")
   const markdownName = options.reportPath === undefined ? "" : path.basename(options.reportPath)
@@ -680,10 +703,14 @@ export function buildReportHtml(options: ReportHtmlOptions): string {
     options.fileUrl === undefined
       ? "../state/pending-search.json"
       : options.fileUrl("state/pending-search.json")
+  const queueHref =
+    options.fileUrl === undefined
+      ? "../state/apply-queue.json"
+      : options.fileUrl("state/apply-queue.json")
   const footer =
     markdownName === ""
       ? ""
-      : `<footer><a href="${escapeHtml(markdownHref)}">Markdown</a> · <a href="${escapeHtml(pendingHref)}">pending-search.json</a></footer>`
+      : `<footer><a href="${escapeHtml(markdownHref)}">Markdown</a> · <a href="${escapeHtml(pendingHref)}">pending-search.json</a> · <a href="${escapeHtml(queueHref)}">apply-queue.json</a></footer>`
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -747,6 +774,7 @@ export function buildReportHtml(options: ReportHtmlOptions): string {
 <main>
   <p class="muted">${escapeHtml(modeHint)}</p>
   ${actionsHtml}
+  ${queueHtml}
   <h2>Pendientes</h2>
   ${cards.length === 0 ? '<p class="empty">Sin pendientes.</p>' : body}
   ${reportMarkdownToHtml(markdown)}

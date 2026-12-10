@@ -57,19 +57,25 @@ permission.
 - `repair` fixes a stale or missing runtime and reinstalls the scheduler.
 - The runtime manifest is `<runtime>/.runtime.json`.
 
-## Retry policy and checkpoints
+## Phases, queue, and retry
 
-- A transport failure gets one retry when no automatic application was written
-  and at least `min(20 min, half the runtime cap)` remains.
+- A scheduled run has two phases: **search** and **apply**. `maxRuntimeMinutes`
+  is the total and `applyReserveMinutes` is reserved for apply. The search
+  phase gets `total - reserve`; the apply phase gets the remaining time.
+- The search phase runs the job search and then the feed search, sequentially,
+  and adds every High/Medium fit to `state/apply-queue.json`.
+- The apply phase drains the queue. Unfinished items stay queued for the next
+  run; applications cannot consume or cancel the search budget.
+- A transport failure gets one retry per phase when no automatic application
+  was written and at least `min(20 min, half the phase budget)` remains.
 - Manual records (`Source: user`, `Status: submitted (manual)`) never block a
   retry; `applications.md` alone is not treated as a submission.
-- Scheduled runs write a checkpoint report and pending state after the job
-  search. A failed run keeps that checkpoint and the HTML marks it `Run con
-  error`.
+- Scheduled runs write a checkpoint report after the search phase. A failed
+  phase keeps that checkpoint and the HTML marks it `Run con error`.
 - The coach runs project scripts from the runtime root, without a `cd` prefix,
   pipes, or redirections.
 - The runtime cap is hard: the runner starts `opencode` in its own process
-  group and kills the tree (`SIGTERM`, then `SIGKILL`) when the cap expires.
+  group and kills the tree (`SIGTERM`, then `SIGKILL`) for each phase.
 
 ## Browser profile
 

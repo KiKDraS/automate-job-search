@@ -7,6 +7,7 @@ import { test } from "node:test"
 import { migrateDataDirectory, parseDataDirConfig, resolveDataDirWithSource } from "../lib/data-dir.ts"
 import {
   automationReady,
+  applyTimeoutMs,
   buildScheduledPrompt,
   DEFAULT_AUTOMATION,
   formatAutomationConfig,
@@ -14,9 +15,21 @@ import {
   parseAutomationConfig,
   parsePendingState,
   parseTimes,
+  searchTimeoutMs,
   validateAutomationConfig,
   type PendingState,
 } from "../lib/automation.ts"
+import {
+  addApplyItem,
+  emptyApplyQueue,
+  importPendingItems,
+  nextApplyItem,
+  readApplyQueue,
+  requeueBlocked,
+  summarizeApplyQueue,
+  updateApplyItem,
+  writeApplyQueue,
+} from "../lib/apply-queue.ts"
 import {
   buildCronLines,
   buildLaunchdPlist,
@@ -831,6 +844,7 @@ test("parseAutomationConfig round-trips the Markdown config", () => {
 - notify: true
 - openReport: false
 - maxRuntimeMinutes: 45
+- applyReserveMinutes: 30
 `
   const config = parseAutomationConfig(source)
   assert.equal(config.enabled, true)
@@ -842,6 +856,7 @@ test("parseAutomationConfig round-trips the Markdown config", () => {
   assert.equal(config.searchWindowHours, 24)
   assert.equal(config.openReport, false)
   assert.equal(config.maxRuntimeMinutes, 45)
+  assert.equal(config.applyReserveMinutes, 30)
   assert.deepEqual(parseAutomationConfig(formatAutomationConfig(config)), config)
 })
 
@@ -879,6 +894,16 @@ test("validateAutomationConfig rejects bad times, intervals and models", () => {
   assert.ok(validateAutomationConfig({ ...DEFAULT_AUTOMATION, interval: "every 25h" }).length > 0)
   assert.ok(validateAutomationConfig({ ...DEFAULT_AUTOMATION, model: "not-a-model" }).length > 0)
   assert.ok(validateAutomationConfig({ ...DEFAULT_AUTOMATION, maxRuntimeMinutes: 1 }).length > 0)
+  assert.ok(
+    validateAutomationConfig({
+      ...DEFAULT_AUTOMATION,
+      maxRuntimeMinutes: 60,
+      applyReserveMinutes: 56,
+    }).length > 0,
+  )
+  assert.ok(
+    validateAutomationConfig({ ...DEFAULT_AUTOMATION, applyReserveMinutes: 4 }).length > 0,
+  )
   assert.ok(validateAutomationConfig({ ...DEFAULT_AUTOMATION, maxApplicationsPerRun: -1 }).length > 0)
   assert.ok(validateAutomationConfig({ ...DEFAULT_AUTOMATION, searchWindowHours: 0 }).length > 0)
   assert.ok(validateAutomationConfig({ ...DEFAULT_AUTOMATION, searchWindowHours: 200 }).length > 0)
@@ -1055,6 +1080,44 @@ test("buildScheduledPrompt includes the user data and pipeline", () => {
   )
   assert.ok(retryPrompt.includes("Retry after a transport failure"))
   assert.ok(retryPrompt.includes("skip work already recorded"))
+})
+
+test("search and apply phases get separate budgets", () => {
+  const config = {
+    ...DEFAULT_AUTOMATION,
+    enabled: true,
+    maxRuntimeMinutes: 90,
+    applyReserveMinutes: 45,
+  }
+  assert.equal(searchTimeoutMs(config), 45 * 60_000)
+  assert.equal(applyTimeoutMs(config, 20 * 60_000), 70 * 60_000)
+  assert.equal(applyTimeoutMs(config, 95 * 60_000), 5 * 60_000)
+})
+
+test("phase prompts separate search from apply", () => {
+  const config = {
+    ...DEFAULT_AUTOMATION,
+    enabled: true,
+    maxRuntimeMinutes: 90,
+    applyReserveMinutes: 45,
+  }
+  const search = buildScheduledPrompt("/data", config, { phase: "search" })
+  assert.ok(search.includes("This is the search phase"))
+  assert.ok(search.includes("job search first"))
+  assert.ok(search.includes("feed search"))
+  assert.ok(search.includes("sequentially"))
+  assert.ok(search.includes("Do not tailor"))
+  assert.ok(search.includes("apply-queue.ts add"))
+  assert.ok(search.includes("import-pending"))
+  assert.ok(!search.includes("Tailor each Medium/High fit"))
+
+  const apply = buildScheduledPrompt("/data", config, { phase: "apply" })
+  assert.ok(apply.includes("This is the apply phase"))
+  assert.ok(apply.includes("Do not run the job search"))
+  assert.ok(apply.includes("apply-queue.ts next"))
+  assert.ok(apply.includes("Leave unfinished items queued"))
+  assert.ok(apply.includes("Update the report"))
+  assert.ok(apply.includes("needs_you"))
 })
 
 test("findOpencodeOnPath finds an executable on POSIX", () => {
@@ -1795,6 +1858,31 @@ test("backlog excludes applied folders and applications.md rows", async () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test("buildReportHtml shows the application queue", () => {
+  const queue = emptyApplyQueue("2026-12-10T10:00:00.000Z")
+  addApplyItem(
+    queue,
+    {
+      company: "Acme",
+      role: "Frontend Developer",
+      url: "https://example.com/acme",
+      fit: "Medium",
+    },
+    "2026-12-10T10:01:00.000Z",
+  )
+  const html = buildReportHtml({
+    date: "2026-12-10",
+    markdown: "# Run\n",
+    cards: [],
+    queue,
+    reportPath: "/data/reports/2026-12-10.md",
+  })
+  assert.ok(html.includes("En cola"))
+  assert.ok(html.includes("Acme"))
+  assert.ok(html.includes("Frontend Developer"))
+  assert.ok(html.includes("apply-queue.json"))
 })
 
 test("buildReportHtml renders pending cards and the Markdown body", () => {
@@ -3100,4 +3188,130 @@ test("pending state keeps deferred fit and why", () => {
   )
   assert.equal(state?.items[0]?.fit, "Medium")
   assert.equal(state?.items[0]?.why, "deferred by posting cap")
+})
+
+test("apply queue dedupes, prioritizes High and updates status", () => {
+  const state = emptyApplyQueue("2026-12-10T10:00:00.000Z")
+  addApplyItem(
+    state,
+    {
+      company: "Acme",
+      role: "Frontend Developer",
+      url: "https://www.linkedin.com/jobs/view/123/",
+      jobFolder: "jobs/acme-frontend-2026-12-10",
+      fit: "Medium",
+    },
+    "2026-12-10T10:01:00.000Z",
+  )
+  addApplyItem(
+    state,
+    {
+      company: "Acme",
+      role: "Frontend Developer",
+      url: "https://www.linkedin.com/jobs/view/123/?trk=other",
+      jobFolder: "jobs/acme-frontend-2026-12-10",
+      fit: "High",
+    },
+    "2026-12-10T10:02:00.000Z",
+  )
+  assert.equal(state.items.length, 1)
+  assert.equal(state.items[0]?.fit, "High")
+
+  addApplyItem(
+    state,
+    {
+      company: "Beta",
+      role: "React Developer",
+      url: "https://example.com/beta",
+      fit: "Medium",
+    },
+    "2026-12-10T10:03:00.000Z",
+  )
+  const next = nextApplyItem(state)
+  assert.equal(next?.company, "Acme")
+  updateApplyItem(state, next?.id ?? "", { status: "applied" }, "2026-12-10T10:04:00.000Z")
+  const summary = summarizeApplyQueue(state)
+  assert.equal(summary.applied, 1)
+  assert.equal(summary.queued, 1)
+  assert.equal(nextApplyItem(state)?.company, "Beta")
+})
+
+test("requeueBlocked retries technical blockers but not needs_you", () => {
+  const state = emptyApplyQueue("2026-12-10T10:00:00.000Z")
+  addApplyItem(state, { company: "Acme", role: "Frontend", url: "https://a.test/1", fit: "Medium" })
+  addApplyItem(state, { company: "Beta", role: "Backend", url: "https://b.test/1", fit: "Medium" })
+  const acme = state.items[0]!
+  const beta = state.items[1]!
+  updateApplyItem(state, acme.id, { status: "applying" })
+  updateApplyItem(state, acme.id, { status: "blocked", reason: "form error" })
+  updateApplyItem(state, beta.id, { status: "needs_you", reason: "CAPTCHA" })
+  assert.equal(requeueBlocked(state, 3, "2026-12-10T10:05:00.000Z"), 1)
+  assert.equal(acme.status, "queued")
+  assert.equal(beta.status, "needs_you")
+  acme.attempts = 3
+  acme.status = "blocked"
+  assert.equal(requeueBlocked(state, 3, "2026-12-10T10:06:00.000Z"), 0)
+  assert.equal(acme.status, "blocked")
+})
+
+test("apply queue imports deferred pending items with a folder", () => {
+  const state = emptyApplyQueue()
+  importPendingItems(state, {
+    generatedAt: "2026-12-10T10:00:00.000Z",
+    items: [
+      {
+        url: "https://www.linkedin.com/jobs/view/456/",
+        company: "Acme",
+        role: "Frontend Developer",
+        stage: "deferred",
+        action: "Apply",
+        jobFolder: "jobs/acme-frontend-2026-12-10",
+        fit: "Medium",
+      },
+      {
+        url: "https://example.com/no-folder",
+        company: "No Folder",
+        role: "Developer",
+        stage: "deferred",
+        action: "Apply",
+        fit: "Medium",
+      },
+      {
+        url: "https://example.com/captcha",
+        company: "Captcha Co",
+        role: "Developer",
+        stage: "captcha",
+        action: "Solve CAPTCHA",
+        jobFolder: "jobs/captcha-co-2026-12-10",
+        fit: "Medium",
+      },
+    ],
+  })
+  assert.equal(state.items.length, 1)
+  assert.equal(state.items[0]?.kind, "job")
+  assert.equal(state.items[0]?.status, "queued")
+})
+
+test("readApplyQueue and writeApplyQueue round-trip", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "ajs-queue-"))
+  try {
+    const state = emptyApplyQueue("2026-12-10T10:00:00.000Z")
+    addApplyItem(
+      state,
+      {
+        company: "Acme",
+        role: "Frontend Developer",
+        url: "https://example.com/acme",
+        fit: "Medium",
+      },
+      "2026-12-10T10:01:00.000Z",
+    )
+    await writeApplyQueue(dir, state)
+    const loaded = await readApplyQueue(dir)
+    assert.equal(loaded.items.length, 1)
+    assert.equal(loaded.items[0]?.company, "Acme")
+    assert.equal((await readApplyQueue(path.join(dir, "missing"))).items.length, 0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

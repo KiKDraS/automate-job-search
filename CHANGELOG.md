@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.3] - 2026-12-10
+
 ### Fixed
 
 - Scheduled runs retry after a transport failure even when the pending action

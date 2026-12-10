@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.3] - 2026-12-10
+
+### Fixed
+
+- Scheduled runs retry after a transport failure even when the pending action
+  was a manual send; manual `applied.md` records no longer count as automatic
+  submissions. A retry now needs at least 20 minutes (or half the runtime cap)
+  left.
+- The coach can run any project script with `npx tsx scripts/*` and is told to
+  run commands from the runtime root without `cd`, pipes, or redirections, so
+  the backlog and search plan no longer fail with `Permission denied: shell`.
+- Scheduled runs write a checkpoint report and pending state after the job
+  search, and `last-run.json` records the failure kind and whether the run was
+  retried. Failure notifications include the cause and log path.
+
 ## [0.25.2] - 2026-12-08
 
 ### Fixed

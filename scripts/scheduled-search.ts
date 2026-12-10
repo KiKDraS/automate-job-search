@@ -34,7 +34,7 @@ import { buildReportHtml, formatPendingSummary } from "../lib/report-html.ts"
 import { collectReportCards } from "../lib/report-data.ts"
 import { readCompanyPreferences } from "../lib/company-preferences.ts"
 import { readActions } from "../lib/report-actions.ts"
-import { applicationsWrittenSince, canRetryRun, isTransportFailure } from "../lib/retry.ts"
+import { applicationsWrittenSince, canRetryRun, classifyRunFailure, isTransportFailure } from "../lib/retry.ts"
 import { todayIso } from "../lib/jobstore.ts"
 
 const runtimePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -242,7 +242,7 @@ async function main(): Promise<void> {
           5 * 60_000,
           config.maxRuntimeMinutes * 60_000 - (Date.now() - startedAt),
         )
-        result = runOpenCode(prompt, config, remainingMs)
+        result = runOpenCode(buildScheduledPrompt(dataDir, config, { retry: true }), config, remainingMs)
         elapsed = Date.now() - startedAt
         attempts.push({ index: 2, result, elapsedMs: elapsed })
       } else {
@@ -329,6 +329,7 @@ ${result.error ? `Error: ${result.error.message}` : ""}
         ? await openReportInteractive(dataDir, todayIso(), htmlPath)
         : false
     const opened = openResult !== false
+    const failure = classifyRunFailure(result.status, result.stderr, result.error)
 
     await fs.writeFile(
       path.join(stateDir, "last-run.json"),
@@ -338,6 +339,8 @@ ${result.error ? `Error: ${result.error.message}` : ""}
           exitCode: result.status,
           durationMs: elapsed,
           attempts: attempts.length,
+          retried: attempts.length > 1,
+          failure,
           cleaned: cleanupCount,
           pending,
           log: logPath,
@@ -374,11 +377,20 @@ ${result.error ? `Error: ${result.error.message}` : ""}
       )
       await notify(title, lines.join("\n"), config.notify)
     } else {
-      const retried = attempts.length > 1 ? " tras 2 intentos" : ""
-      const body = `Revisá el reporte${retried}: ${
-        opened ? "abierto" : htmlWritten ? htmlPath : reportPath
-      }`
-      await notify("Búsqueda diaria con error", body, config.notify)
+      const cause =
+        failure === "timeout"
+          ? "se agotó el tiempo máximo"
+          : failure === "transport"
+            ? "falla de conexión con el modelo"
+            : "salida con error"
+      const attemptsLabel =
+        attempts.length > 1 ? `${attempts.length} intentos` : "1 intento"
+      const report = opened ? "Reporte abierto." : `Reporte: ${htmlWritten ? htmlPath : reportPath}`
+      await notify(
+        "Búsqueda diaria con error",
+        `Causa: ${cause}. ${attemptsLabel}.\nLog: ${logPath}\n${report}`,
+        config.notify,
+      )
       process.exitCode = result.status ?? 1
     }
   } finally {

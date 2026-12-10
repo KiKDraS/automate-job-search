@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Applications no longer compete with the job or feed search for the browser.
   Unfinished applications stay queued instead of being deferred for lack of
   time.
+- The report server version moves to 9 so `/job/report` restarts and renders
+  the new “En cola” section.
 
 ## [0.25.4] - 2026-12-10
 

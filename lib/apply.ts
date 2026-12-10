@@ -34,6 +34,7 @@ function oneLine(value: string): string {
 export interface AppliedMarkdown {
   date: string
   status: string
+  source?: string
   role?: string
   company?: string
   url?: string
@@ -55,6 +56,7 @@ export function parseAppliedMarkdown(source: string): AppliedMarkdown | null {
   return {
     date,
     status,
+    source: field("Source"),
     role: heading?.[1]?.trim(),
     company: heading?.[2]?.trim(),
     url: field("Job URL"),

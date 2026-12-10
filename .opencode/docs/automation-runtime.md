@@ -57,6 +57,18 @@ permission.
 - `repair` fixes a stale or missing runtime and reinstalls the scheduler.
 - The runtime manifest is `<runtime>/.runtime.json`.
 
+## Retry policy and checkpoints
+
+- A transport failure gets one retry when no automatic application was written
+  and at least `min(20 min, half the runtime cap)` remains.
+- Manual records (`Source: user`, `Status: submitted (manual)`) never block a
+  retry; `applications.md` alone is not treated as a submission.
+- Scheduled runs write a checkpoint report and pending state after the job
+  search. A failed run keeps that checkpoint and the HTML marks it `Run con
+  error`.
+- The coach runs project scripts from the runtime root, without a `cd` prefix,
+  pipes, or redirections.
+
 ## Browser profile
 
 Scheduled runs use a dedicated copy of the project's Playwright MCP Chrome

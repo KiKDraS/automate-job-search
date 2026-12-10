@@ -259,7 +259,15 @@ export function automationReady(dataDir: string): Promise<string[]> {
   })()
 }
 
-export function buildScheduledPrompt(dataDir: string, config: AutomationConfig): string {
+export interface ScheduledPromptOptions {
+  retry?: boolean
+}
+
+export function buildScheduledPrompt(
+  dataDir: string,
+  config: AutomationConfig,
+  options: ScheduledPromptOptions = {},
+): string {
   const apply = config.standingApproval
     ? "Auto-apply Medium/High fits without another approval."
     : "Do not apply; save the jobs and list them for the user."
@@ -271,17 +279,24 @@ export function buildScheduledPrompt(dataDir: string, config: AutomationConfig):
     config.maxApplicationsPerRun === 0
       ? "No application cap."
       : `Cap applications at ${config.maxApplicationsPerRun} this run.`
+  const retry =
+    options.retry === true
+      ? "Retry after a transport failure. Read today's report if it exists, job-history.md, applications.md, the job folders, and pending state; skip work already recorded and finish the remaining steps."
+      : ""
   return [
     "Scheduled run. Enter scheduled mode and do not ask questions.",
+    retry,
     `Read ${path.join(dataDir, AUTOMATION_FILE)} first.`,
     `Read ${path.join(dataDir, "state", "user-actions.json")} and process pending report actions before the search; mark each with npx tsx scripts/actions.ts done --id <id> --result "<what happened>".`,
     `Read ${path.join(dataDir, "state", "company-preferences.json")} and skip companies with receiveOffers false in the backlog, job search, and feed search.`,
     `The runner owns ${path.join(dataDir, SEARCH_LOCK_FILE)} for this run; ignore it and never delete it.`,
+    "The working directory is the runtime root. Run commands exactly as written: no cd prefix, no pipes, no redirections. Use read/glob for files.",
     "Use only the user's data: profile.md, preferences.md, resume/base.md, application-data.md, language.md.",
     "If any required file is missing, write a setup-incomplete report and stop.",
     `${backlog} Run the ${config.searchWindowHours}-hour job search. ${feed}`,
     "Tailor each Medium/High fit, pass draft-review, then apply.",
     "Do every automatic application before the human-only steps.",
+    "Write a checkpoint of the report and pending state after the job search, update it after the automatic applications, and finalize both at the end.",
     "For a feed lead with an email, draft the application email, pass draft-review, and add the mailto to Needs you; do not send it.",
     "The scheduled browser is headless. For CAPTCHA, login, account creation, or a missing required answer, write the URL, resume, and copy-ready data to Needs you; close the tabs and do not leave a window open.",
     apply,
@@ -289,7 +304,9 @@ export function buildScheduledPrompt(dataDir: string, config: AutomationConfig):
     "Do not publish posts, send messages, change the repo, create accounts, or solve CAPTCHAs.",
     `Write ${path.join(dataDir, "reports", todayIso() + ".md")} with Summary, Applied, Needs you, Skipped.`,
     `Write ${path.join(dataDir, PENDING_FILE)} with every blocker and unfinished job.`,
-  ].join(" ")
+  ]
+    .filter((line) => line !== "")
+    .join(" ")
 }
 
 export function parsePendingState(source: string): PendingState | null {

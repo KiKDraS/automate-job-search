@@ -43,37 +43,7 @@ permissions:
     resource: "npm run doctor *"
     effect: allow
   - action: shell
-    resource: "npx tsx scripts/render-resume.ts *"
-    effect: allow
-  - action: shell
-    resource: "npx tsx scripts/resume-text.ts *"
-    effect: allow
-  - action: shell
-    resource: "npx tsx scripts/data-dir.ts *"
-    effect: allow
-  - action: shell
-    resource: "npx tsx scripts/experience.ts *"
-    effect: allow
-  - action: shell
-    resource: "npx tsx scripts/company.ts *"
-    effect: allow
-  - action: shell
-    resource: "npx tsx scripts/actions.ts *"
-    effect: allow
-  - action: shell
-    resource: "npx tsx scripts/job-decisions.ts *"
-    effect: allow
-  - action: shell
-    resource: "npx tsx scripts/report-server.ts *"
-    effect: allow
-  - action: shell
-    resource: "npx tsx scripts/schedule.ts *"
-    effect: allow
-  - action: shell
-    resource: "npx tsx scripts/report.ts *"
-    effect: allow
-  - action: shell
-    resource: "npx tsx scripts/tech-catalog.ts *"
+    resource: "npx tsx scripts/*"
     effect: allow
   - action: edit
     resource: "*"
@@ -219,6 +189,9 @@ pre-approved the plan in `<data dir>/automation.md`; do not ask questions. The
 runner executes from a runtime copy in the application-data folder, not from
 the project; write only inside the data directory.
 
+Run project scripts exactly as written from the runtime root: no `cd` prefix,
+no pipes, and no redirections. Use `read`/`glob` for files, not `ls` or `cat`.
+
 1. Read `automation.md`, `profile.md`, `preferences.md`, `resume/base.md`,
    `application-data.md`, and `language.md`. If any is missing, write
    `reports/<date>-setup-incomplete.md` and stop. The runner owns
@@ -258,7 +231,9 @@ the project; write only inside the data directory.
    change the repository.
 6. Write `<data dir>/reports/<date>.md` with Summary, Applied, Needs you, and
    Skipped. Write `<data dir>/state/pending-search.json` with every blocker
-   and unfinished job. Include every feed lead that needs a user action with
+   and unfinished job. Write a checkpoint of both files after the job search
+   and again after the automatic applications; finalize them here. Include
+   every feed lead that needs a user action with
    `stage: "lead"`, `jobFolder` pointing at `feed/<file>.md`, `url` set to its
    apply URL, and an exact action (open the link and apply, review the MP, or
    decide whether to pursue it). Before finishing, check that every blocked

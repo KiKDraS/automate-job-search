@@ -37,6 +37,7 @@ import { resolveOpencodeDefaultModel } from "../lib/model.ts"
 import {
   applicationsWrittenSince,
   canRetryRun,
+  classifyRunFailure,
   isTransportFailure,
 } from "../lib/retry.ts"
 import {
@@ -1043,6 +1044,16 @@ test("buildScheduledPrompt includes the user data and pipeline", () => {
   )
   assert.ok(prompt.includes("mailto"))
   assert.ok(prompt.includes("Needs you"))
+  assert.ok(prompt.includes("runtime root"))
+  assert.ok(prompt.includes("no cd prefix"))
+  assert.ok(prompt.includes("checkpoint"))
+  const retryPrompt = buildScheduledPrompt(
+    "/data",
+    { ...DEFAULT_AUTOMATION, enabled: true },
+    { retry: true },
+  )
+  assert.ok(retryPrompt.includes("Retry after a transport failure"))
+  assert.ok(retryPrompt.includes("skip work already recorded"))
 })
 
 test("findOpencodeOnPath finds an executable on POSIX", () => {
@@ -1412,7 +1423,7 @@ test("isTransportFailure recognizes connection resets and timeouts", () => {
   assert.equal(isTransportFailure(""), false)
 })
 
-test("canRetryRun requires a failure, no submission and half the budget", () => {
+test("canRetryRun requires a failure, no submission and enough budget", () => {
   const base = {
     status: 1,
     elapsedMs: 10 * 60_000,
@@ -1422,19 +1433,59 @@ test("canRetryRun requires a failure, no submission and half the budget", () => 
   assert.equal(canRetryRun(base), true)
   assert.equal(canRetryRun({ ...base, status: 0 }), false)
   assert.equal(canRetryRun({ ...base, applicationsWritten: true }), false)
-  assert.equal(canRetryRun({ ...base, elapsedMs: 31 * 60_000 }), false)
+  // 60-minute cap: retry while at least 20 minutes remain.
+  assert.equal(canRetryRun({ ...base, elapsedMs: 40 * 60_000 }), true)
+  assert.equal(canRetryRun({ ...base, elapsedMs: 41 * 60_000 }), false)
+  // Short cap: the reserve is half the budget.
+  assert.equal(canRetryRun({ ...base, maxRuntimeMinutes: 30, elapsedMs: 15 * 60_000 }), true)
+  assert.equal(canRetryRun({ ...base, maxRuntimeMinutes: 30, elapsedMs: 16 * 60_000 }), false)
 })
 
-test("applicationsWrittenSince detects applied.md and applications.md", async () => {
+test("classifyRunFailure separates timeout, transport and exit", () => {
+  assert.equal(classifyRunFailure(0, "", undefined), null)
+  assert.equal(
+    classifyRunFailure(143, "Error: spawnSync /usr/bin/opencode ETIMEDOUT", undefined),
+    "timeout",
+  )
+  assert.equal(
+    classifyRunFailure(1, "ECONNRESET: The socket connection was closed unexpectedly"),
+    "transport",
+  )
+  assert.equal(classifyRunFailure(1, "model not found"), "exit")
+})
+
+test("applicationsWrittenSince ignores manual records and the index alone", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "ajs-retry-"))
+  const applied = path.join(dir, "jobs", "acme", "applied.md")
   try {
     mkdirSync(path.join(dir, "jobs", "acme"), { recursive: true })
-    writeFileSync(path.join(dir, "jobs", "acme", "applied.md"), "x")
+    writeFileSync(
+      applied,
+      `# Application — React Developer at Acme
+
+- Date: 2026-12-08
+- Status: submitted
+- Source: agent
+`,
+    )
     const now = Date.now()
     assert.equal(await applicationsWrittenSince(dir, now - 10_000), true)
     assert.equal(await applicationsWrittenSince(dir, now + 10_000), false)
-    writeFileSync(path.join(dir, "applications.md"), "row")
-    assert.equal(await applicationsWrittenSince(dir, now - 10_000), true)
+
+    writeFileSync(
+      applied,
+      `# Application — React Developer at Acme
+
+- Date: 2026-12-08
+- Status: submitted (manual)
+- Source: user
+`,
+    )
+    assert.equal(await applicationsWrittenSince(dir, now - 10_000), false)
+
+    rmSync(applied)
+    writeFileSync(path.join(dir, "applications.md"), "| row |\n")
+    assert.equal(await applicationsWrittenSince(dir, now - 10_000), false)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

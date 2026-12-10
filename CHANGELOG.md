@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.4] - 2026-12-10
+
 ### Fixed
 
 - The runtime cap is now hard. Scheduled runs start `opencode` in its own

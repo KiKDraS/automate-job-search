@@ -68,6 +68,8 @@ permission.
   error`.
 - The coach runs project scripts from the runtime root, without a `cd` prefix,
   pipes, or redirections.
+- The runtime cap is hard: the runner starts `opencode` in its own process
+  group and kills the tree (`SIGTERM`, then `SIGKILL`) when the cap expires.
 
 ## Browser profile
 

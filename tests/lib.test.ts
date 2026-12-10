@@ -40,6 +40,7 @@ import {
   classifyRunFailure,
   isTransportFailure,
 } from "../lib/retry.ts"
+import { runProcess } from "../lib/run-process.ts"
 import {
   buildRuntimeOpencodeConfig,
   compareRuntime,
@@ -1447,11 +1448,46 @@ test("classifyRunFailure separates timeout, transport and exit", () => {
     classifyRunFailure(143, "Error: spawnSync /usr/bin/opencode ETIMEDOUT", undefined),
     "timeout",
   )
+  assert.equal(classifyRunFailure(1, "Error: runtime cap reached"), "timeout")
   assert.equal(
     classifyRunFailure(1, "ECONNRESET: The socket connection was closed unexpectedly"),
     "transport",
   )
   assert.equal(classifyRunFailure(1, "model not found"), "exit")
+})
+
+test("runProcess returns output and exits", async () => {
+  const result = await runProcess(process.execPath, ["-e", "console.log('ok')"], {
+    cwd: process.cwd(),
+    timeoutMs: 10_000,
+  })
+  assert.equal(result.status, 0)
+  assert.ok(result.stdout.includes("ok"))
+  assert.equal(result.error, undefined)
+})
+
+test("runProcess kills the process tree at the runtime cap", async () => {
+  const started = Date.now()
+  const result = await runProcess(
+    process.execPath,
+    ["-e", "setInterval(() => {}, 1000)"],
+    { cwd: process.cwd(), timeoutMs: 150, killGraceMs: 150 },
+  )
+  assert.equal(result.status, null)
+  assert.ok(result.error?.message.includes("runtime cap"))
+  assert.ok(Date.now() - started < 5_000)
+})
+
+test("runProcess force-kills a child that ignores SIGTERM", async () => {
+  const started = Date.now()
+  const result = await runProcess(
+    process.execPath,
+    ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"],
+    { cwd: process.cwd(), timeoutMs: 150, killGraceMs: 200 },
+  )
+  assert.equal(result.status, null)
+  assert.ok(result.error?.message.includes("runtime cap"))
+  assert.ok(Date.now() - started < 5_000)
 })
 
 test("applicationsWrittenSince ignores manual records and the index alone", async () => {

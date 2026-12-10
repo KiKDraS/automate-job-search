@@ -13,6 +13,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { resolveDataDir } from "../lib/data-dir.ts"
+import { runProcess } from "../lib/run-process.ts"
 import {
   automationReady,
   buildScheduledPrompt,
@@ -73,38 +74,30 @@ function quoteWindowsArg(value: string): string {
   return `"${value.replaceAll('"', '""')}"`
 }
 
-function runOpenCode(
+async function runOpenCode(
   prompt: string,
   config: AutomationConfig,
   timeoutMs = config.maxRuntimeMinutes * 60_000,
-): RunResult {
+): Promise<RunResult> {
   const args = ["run", "--auto", "--agent", "coach"]
   if (config.model.trim() !== "") args.push("--model", config.model.trim())
   args.push(prompt)
-  const options = {
-    cwd: runtimePath,
-    encoding: "utf8" as const,
-    timeout: timeoutMs,
-    maxBuffer: 20 * 1024 * 1024,
-  }
   if (process.platform !== "win32") {
-    const result = spawnSync(opencodeBin, args, options)
-    return {
-      status: result.status,
-      stdout: result.stdout ?? "",
-      stderr: result.stderr ?? "",
-      error: result.error,
-    }
+    return runProcess(opencodeBin, args, {
+      cwd: runtimePath,
+      timeoutMs,
+      env: process.env,
+      maxBuffer: 20 * 1024 * 1024,
+    })
   }
   const command = [process.env["ComSpec"] ?? "cmd.exe"]
   const line = [opencodeBin, ...args.map(quoteWindowsArg)].join(" ")
-  const result = spawnSync(command[0] ?? "cmd.exe", ["/d", "/s", "/c", line], options)
-  return {
-    status: result.status,
-    stdout: result.stdout ?? "",
-    stderr: result.stderr ?? "",
-    error: result.error,
-  }
+  return runProcess(command[0] ?? "cmd.exe", ["/d", "/s", "/c", line], {
+    cwd: runtimePath,
+    timeoutMs,
+    env: process.env,
+    maxBuffer: 20 * 1024 * 1024,
+  })
 }
 
 async function notify(title: string, body: string, enabled: boolean): Promise<void> {
@@ -223,7 +216,7 @@ async function main(): Promise<void> {
 
     const prompt = buildScheduledPrompt(dataDir, config)
     const attempts: Attempt[] = []
-    let result = runOpenCode(prompt, config)
+    let result = await runOpenCode(prompt, config)
     let elapsed = Date.now() - startedAt
     attempts.push({ index: 1, result, elapsedMs: elapsed })
 
@@ -242,7 +235,7 @@ async function main(): Promise<void> {
           5 * 60_000,
           config.maxRuntimeMinutes * 60_000 - (Date.now() - startedAt),
         )
-        result = runOpenCode(buildScheduledPrompt(dataDir, config, { retry: true }), config, remainingMs)
+        result = await runOpenCode(buildScheduledPrompt(dataDir, config, { retry: true }), config, remainingMs)
         elapsed = Date.now() - startedAt
         attempts.push({ index: 2, result, elapsedMs: elapsed })
       } else {

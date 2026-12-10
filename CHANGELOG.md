@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The runtime cap is now hard. Scheduled runs start `opencode` in its own
+  process group and kill the whole tree on timeout, so a stuck run cannot
+  outlive the cap by an hour and block the next schedule.
+
 ## [0.25.3] - 2026-12-10
 
 ### Fixed

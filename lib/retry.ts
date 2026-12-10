@@ -36,6 +36,7 @@ export function classifyRunFailure(
 ): RunFailure | null {
   if (status === 0) return null
   const message = `${stderr}\n${error?.message ?? ""}`.toLowerCase()
+  if (message.includes("runtime cap")) return "timeout"
   if (message.includes("spawnsync") && message.includes("etimedout")) return "timeout"
   if (isTransportFailure(stderr, error)) return "transport"
   return "exit"

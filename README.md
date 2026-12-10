@@ -135,19 +135,21 @@ end of `/job/setup`, and you can change it anytime with `/job/schedule`.
 | Notifications | On |
 | Auto-apply | Medium/High with standing approval |
 | Applications per run | No cap |
-| Runtime cap | 60 minutes |
+| Runtime cap | 60 minutes total: 40 search + 20 apply (90/45 for busy queues) |
 | Model | OpenCode default (the model configured in OpenCode) |
 | Open report | On |
 
 What the run does, in order:
 
-1. Retries the saved Medium/High backlog without `applied.md`.
-2. Runs the job search for the configured window (48 hours by default).
-3. Runs the feed/content search.
-4. Tailors, audits, and auto-applies every Medium/High fit it can fill.
-5. Stops at the runtime cap or the agent step budget.
-6. Writes `<data dir>/reports/YYYY-MM-DD.md` and
-   `<data dir>/state/pending-search.json`.
+1. **Search phase:** scores the saved backlog, runs the job search for the
+   configured window, then the feed search. It adds every Medium/High fit to
+   `<data dir>/state/apply-queue.json`; it does not apply yet.
+2. **Apply phase:** drains the queue, tailors and audits resumes, submits the
+   applications, and drafts feed-lead emails. It does not search. Unfinished
+   items stay queued for the next run.
+3. Stops at each phase's budget or the agent step budget.
+4. Writes `<data dir>/reports/YYYY-MM-DD.md`,
+   `<data dir>/state/pending-search.json` for real blockers, and the queue.
 
 The report has a **Needs you** section for the steps only you can do:
 

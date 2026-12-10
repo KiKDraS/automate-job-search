@@ -461,7 +461,7 @@ async function statusLine(config: AutomationConfig): Promise<void> {
   console.log(`Config: ${configPath}`)
   console.log(`Setup: ${missing.length === 0 ? "ready" : `missing ${missing.join(", ")}`}`)
   console.log(`Applications: ${config.maxApplicationsPerRun === 0 ? "no cap" : config.maxApplicationsPerRun}`)
-  console.log(`Runtime cap: ${config.maxRuntimeMinutes} minutes`)
+  console.log(`Runtime cap: ${config.maxRuntimeMinutes} minutes (search ${config.maxRuntimeMinutes - config.applyReserveMinutes}, apply ${config.applyReserveMinutes})`)
   console.log(`Notifications: ${config.notify ? "on" : "off"}`)
   console.log(`Open report: ${config.openReport ? "on" : "off"}`)
   console.log(`Feed search: ${config.includeFeedSearch ? "on" : "off"}`)
@@ -579,6 +579,7 @@ async function main(): Promise<void> {
   const model = optionalValue(args, "--model")
   const maxApplications = optionalValue(args, "--max-applications")
   const maxRuntime = optionalValue(args, "--max-runtime")
+  const applyReserve = optionalValue(args, "--apply-reserve")
   const opencodeOverride = optionalValue(args, "--opencode-bin")
 
   if (times !== undefined) config.times = parseTimes(times)
@@ -589,6 +590,7 @@ async function main(): Promise<void> {
   if (has(args, "--default-model")) config.model = ""
   if (maxApplications !== undefined) config.maxApplicationsPerRun = Number(maxApplications)
   if (maxRuntime !== undefined) config.maxRuntimeMinutes = Number(maxRuntime)
+  if (applyReserve !== undefined) config.applyReserveMinutes = Number(applyReserve)
   if (has(args, "--notify")) config.notify = true
   if (has(args, "--no-notify")) config.notify = false
   if (has(args, "--open-report")) config.openReport = true
@@ -648,6 +650,9 @@ async function main(): Promise<void> {
   console.log(`Automation ${config.enabled ? "enabled" : "updated"}.`)
   console.log(`Schedule: ${config.interval === "daily" ? `daily at ${config.times.join(", ")}` : config.interval}`)
   console.log(`Search window: ${config.searchWindowHours} hours`)
+  console.log(
+    `Budgets: search ${config.maxRuntimeMinutes - config.applyReserveMinutes} min, apply ${config.applyReserveMinutes} min`,
+  )
   console.log(`Model: ${formatModel(config)}`)
   console.log(`Open report: ${config.openReport ? "on" : "off"}`)
   console.log(`Next run: ${formatNext(config)}`)

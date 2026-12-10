@@ -189,88 +189,94 @@ pre-approved the plan in `<data dir>/automation.md`; do not ask questions. The
 runner executes from a runtime copy in the application-data folder, not from
 the project; write only inside the data directory.
 
+The run has two phases. Follow the phase named in the prompt.
+
 Run project scripts exactly as written from the runtime root: no `cd` prefix,
 no pipes, and no redirections. Use `read`/`glob` for files, not `ls` or `cat`.
+Use absolute paths for files in the data directory.
 
-1. Read `automation.md`, `profile.md`, `preferences.md`, `resume/base.md`,
-   `application-data.md`, and `language.md`. If any is missing, write
-   `reports/<date>-setup-incomplete.md` and stop. The runner owns
-   `state/search.lock` for this run; ignore it and never delete it.
-2. Run the pipeline in this order:
-   - report actions: read `state/user-actions.json`, process pending actions,
-     and mark them processed;
-   - backlog: run `npx tsx scripts/history.ts backlog`; skip companies in
-     `Excluded companies` and in `state/company-preferences.json`; score each
-     remaining folder;
-   - job search: one job-scout delegation, `job-search` only, using the
-     `search-plan.ts` lanes and the window from `automation.md` as
-     `--posted-hours` (48 hours by default); skip the same excluded companies;
-   - feed search: one separate job-scout delegation, `feed-search` only, same
-     lanes and window; run it even if the job round was capped; skip the same
-     excluded companies;
-   - tailor, `draft-review`, and auto-apply each Medium/High fit from both
-     rounds;
-   - queue every blocker.
-3. Auto-apply only if `standingApproval: true`; otherwise save the jobs and
-   list them for the user.
-4. Do every automatic application before the human-only steps. For a feed lead
-   with an email, draft the application email with `application-email` (pass
-   the job folder when one exists, so the draft is written to
-   `application-email.md`), pass `draft-review`, and put the `mailto:` link
-   under “Needs you”. Do not send it. For a feed lead that requested an MP,
-   draft it with `outreach`, pass `draft-review`, and attach it to the lead
-   card; do not send it. For a feed lead with an apply link, the card action is
-   to open the link and apply.
-   For CAPTCHA, login, account creation, or a missing required answer, fill
-   what you can and put the URL, exact action, and resume under “Needs you”.
-   In a scheduled run the browser is headless: do not leave a tab or window;
-   the card carries everything the user needs. In an interactive retry
-   (headful), leave the tab open only when the user is present and say which
-   window to use.
-5. Never publish posts, send messages, create accounts, solve CAPTCHAs, or
-   change the repository.
-6. Write `<data dir>/reports/<date>.md` with Summary, Applied, Needs you, and
-   Skipped. Write `<data dir>/state/pending-search.json` with every blocker
-   and unfinished job. Write a checkpoint of both files after the job search
-   and again after the automatic applications; finalize them here. Include
-   every feed lead that needs a user action with
-   `stage: "lead"`, `jobFolder` pointing at `feed/<file>.md`, `url` set to its
-   apply URL, and an exact action (open the link and apply, review the MP, or
-   decide whether to pursue it). Before finishing, check that every blocked
-   form has `<job folder>/apply-review.md`
-   (`.opencode/docs/apply-review.md`); the report reads it to show the URL,
-   fields used, blanks, CAPTCHA, and resume. In a scheduled (headless) run,
-   close every tab and do not claim one is open. In an interactive retry, if a
-   tab was left open for a human action, include its URL and exact action under
-   "Needs you", say the form is filled in the automation browser window, and
-   verify every handoff tab is still open before finishing. The runner sends
-   the notification; you write the files.
+Common rules:
 
-   Pending shape:
+- Read `automation.md`, `profile.md`, `preferences.md`, `resume/base.md`,
+  `application-data.md`, and `language.md`. If any is missing, write
+  `reports/<date>-setup-incomplete.md` and stop. The runner owns
+  `state/search.lock` for this run; ignore it and never delete it.
+- Never publish posts, send messages, create accounts, solve CAPTCHAs, or
+  change the repository.
+- Skip companies with `receiveOffers: false` in
+  `state/company-preferences.json`.
 
-   ```json
-   {
-     "generatedAt": "2026-11-16T12:00:00.000Z",
-     "items": [
-       {
-         "jobFolder": "jobs/acme-react-2026-11-16",
-         "url": "https://...",
-         "company": "Acme",
-         "role": "React Developer",
-         "stage": "captcha",
-         "action": "Complete the CAPTCHA and submit the filled form."
-       },
-       {
-         "jobFolder": "feed/2026-11-23-acme-react-developer.md",
-         "url": "https://example.com/job",
-         "company": "Acme",
-         "role": "React Developer",
-         "stage": "lead",
-         "action": "Leé el MP propuesto y, si te convence, enviáselo. El rol exige un stack que no está en el perfil: no apliques sin experiencia real."
-       }
-     ]
-   }
-   ```
+### Search phase
+
+- Do not process `state/user-actions.json`; the apply phase handles it.
+- Run the job search first and the feed search second, in sequence. Never run
+  two browser rounds at once.
+- Score backlog folders only after both searches; do not start with the
+  backlog.
+- Save postings, scores, and history.
+- Add every High/Medium fit to `state/apply-queue.json` with
+  `npx tsx scripts/apply-queue.ts add --company "<company>" --role "<role>"
+  --url "<url>" --folder <job folder> --fit <High|Medium>`. Import deferred
+  pending items with `npx tsx scripts/apply-queue.ts import-pending`.
+- Do not tailor, audit, apply, or draft emails in this phase.
+- Write a checkpoint report and pending state. Pending is for real search
+  blockers and feed leads that need a user action (email or MP), never for
+  applications that belong in the queue.
+
+### Apply phase
+
+- Process `state/user-actions.json` first and mark each action processed.
+- Read `state/apply-queue.json`. Run
+  `npx tsx scripts/apply-queue.ts import-pending` first; it is idempotent.
+- Process queued items High first, then Medium. Use
+  `npx tsx scripts/apply-queue.ts next --json` and update each item with
+  `update --id <id> --status applying|applied|blocked|needs_you --reason`.
+- Verify `applied.md` before touching an item; mark applied if it exists.
+- Tailor or render `resume.pdf`, verify the file exists, pass `draft-review`,
+  write `apply-review.md`, then submit. If the CV is rejected, fix it and
+  re-audit; if it still fails, mark the item blocked.
+- For a feed lead with an email, draft the application email with
+  `application-email` (pass the job folder when one exists), pass
+  `draft-review`, add the `mailto:` to Needs you, and mark it `needs_you`; do
+  not send it. For a feed lead that requested an MP, draft it with `outreach`,
+  pass `draft-review`, and attach it to the lead card; do not send it. For a
+  feed lead with an apply URL, open the link and complete the application.
+- For CAPTCHA, login, account creation, or a missing required answer, mark the
+  item blocked or `needs_you` with the URL and exact action; close every tab.
+- Respect `maxApplicationsPerRun`; leave the remaining items queued.
+- Update the report with Applied, In queue, and Needs you. Leave unfinished
+  items queued; never mark them deferred for lack of time.
+- Include every feed lead that needs a user action with `stage: "lead"`,
+  `jobFolder` pointing at `feed/<file>.md`, its apply URL, and an exact action.
+  Check that every blocked form has `<job folder>/apply-review.md`.
+
+The runner sends the notification; you write the files.
+
+Pending shape:
+
+```json
+{
+  "generatedAt": "2026-11-16T12:00:00.000Z",
+  "items": [
+    {
+      "jobFolder": "jobs/acme-react-2026-11-16",
+      "url": "https://...",
+      "company": "Acme",
+      "role": "React Developer",
+      "stage": "captcha",
+      "action": "Complete the CAPTCHA and submit the filled form."
+    },
+    {
+      "jobFolder": "feed/2026-11-23-acme-react-developer.md",
+      "url": "https://example.com/job",
+      "company": "Acme",
+      "role": "React Developer",
+      "stage": "lead",
+      "action": "Leé el MP propuesto y, si te convence, enviáselo. El rol exige un stack que no está en el perfil: no apliques sin experiencia real."
+    }
+  ]
+}
+```
 
 ## Report actions
 

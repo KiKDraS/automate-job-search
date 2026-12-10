@@ -43,9 +43,10 @@ never hand-build the path.
 ├── bin/                       # legacy wrapper; safe to delete (new wrapper lives in the runtime)
 ├── logs/                      # scheduled run logs + welcome.log
 ├── reports/                   # daily search reports (.md and .html)
-├── state/                     # lock, pending-search.json, last-run.json
+├── state/                     # lock, pending-search.json, apply-queue.json, last-run.json
 │   ├── company-preferences.json  # report's per-company offer toggle
 │   ├── user-actions.json         # actions queued from the report
+│   ├── apply-queue.json          # High/Medium applications waiting for the apply phase
 │   ├── skipped-jobs.json         # persisted "do not apply" decisions
 │   └── report-server.json        # live interactive report URL/token
 ├── feed/                      # hiring posts found in the LinkedIn feed

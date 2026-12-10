@@ -23,6 +23,7 @@ export interface AutomationConfig {
   notify: boolean
   openReport: boolean
   maxRuntimeMinutes: number
+  applyReserveMinutes: number
 }
 
 export interface PendingItem {
@@ -60,6 +61,7 @@ export const DEFAULT_AUTOMATION: AutomationConfig = {
   notify: true,
   openReport: true,
   maxRuntimeMinutes: 60,
+  applyReserveMinutes: 20,
 }
 
 const BOOLEAN_KEYS = new Set([
@@ -75,6 +77,7 @@ const BOOLEAN_KEYS = new Set([
 const NUMBER_KEYS = new Set([
   "maxApplicationsPerRun",
   "maxRuntimeMinutes",
+  "applyReserveMinutes",
   "searchWindowHours",
 ])
 
@@ -150,6 +153,7 @@ export function formatAutomationConfig(config: AutomationConfig): string {
 - notify: ${config.notify}
 - openReport: ${config.openReport}
 - maxRuntimeMinutes: ${config.maxRuntimeMinutes}
+- applyReserveMinutes: ${config.applyReserveMinutes}
 `
 }
 
@@ -190,6 +194,13 @@ export function validateAutomationConfig(config: AutomationConfig): string[] {
     config.maxRuntimeMinutes > 240
   ) {
     errors.push("maxRuntimeMinutes must be an integer between 5 and 240")
+  }
+  if (
+    !Number.isInteger(config.applyReserveMinutes) ||
+    config.applyReserveMinutes < 5 ||
+    config.applyReserveMinutes > config.maxRuntimeMinutes - 5
+  ) {
+    errors.push("applyReserveMinutes must be an integer between 5 and maxRuntimeMinutes - 5")
   }
   if (
     !Number.isInteger(config.searchWindowHours) ||
@@ -259,14 +270,104 @@ export function automationReady(dataDir: string): Promise<string[]> {
   })()
 }
 
+export type ScheduledPhase = "search" | "apply"
+
 export interface ScheduledPromptOptions {
   retry?: boolean
+  phase?: ScheduledPhase
 }
 
-export function buildScheduledPrompt(
+function scheduledHeader(
+  dataDir: string,
+  options: ScheduledPromptOptions,
+): string[] {
+  const retry =
+    options.retry === true
+      ? "Retry after a transport failure. Read today's report if it exists, job-history.md, applications.md, the job folders, and pending state; skip work already recorded and finish the remaining steps."
+      : ""
+  return [
+    "Scheduled run. Enter scheduled mode and do not ask questions.",
+    retry,
+    `Read ${path.join(dataDir, AUTOMATION_FILE)} first.`,
+    `Read ${path.join(dataDir, "state", "company-preferences.json")} and skip companies with receiveOffers false.`,
+    `The runner owns ${path.join(dataDir, SEARCH_LOCK_FILE)} for this run; ignore it and never delete it.`,
+    "The working directory is the runtime root. Run commands exactly as written: no cd prefix, no pipes, no redirections. Use read/glob for files, and absolute paths for files in the data directory.",
+    "Use only the user's data: profile.md, preferences.md, resume/base.md, application-data.md, language.md.",
+    "If any required file is missing, write a setup-incomplete report and stop.",
+  ].filter((line) => line !== "")
+}
+
+function buildSearchPrompt(
   dataDir: string,
   config: AutomationConfig,
-  options: ScheduledPromptOptions = {},
+  options: ScheduledPromptOptions,
+): string {
+  const searches: string[] = []
+  if (config.includeJobSearch) searches.push(`Run the ${config.searchWindowHours}-hour job search first.`)
+  if (config.includeFeedSearch) searches.push("Then run the feed search.")
+  const searchLine =
+    searches.length === 0
+      ? "Skip the browser searches."
+      : `${searches.join(" ")} Run the enabled browser rounds sequentially; never run two browser rounds at once.`
+  const backlog = config.includeBacklog
+    ? "After both searches, score any backlog posting that still needs a score; do not start with the backlog."
+    : "Skip the backlog."
+  return [
+    ...scheduledHeader(dataDir, options),
+    "This is the search phase.",
+    "Do not process user-actions.json; the apply phase handles report actions.",
+    searchLine,
+    backlog,
+    "Do not tailor, audit, apply, or draft emails in this phase.",
+    "Add every High/Medium posting and every feed lead with an apply URL to the apply queue with npx tsx scripts/apply-queue.ts add --company \"<company>\" --role \"<role>\" --url \"<url>\" --folder <job folder> --fit <High|Medium>; use --kind feed for feed leads.",
+    "Import deferred pending items with a job folder using npx tsx scripts/apply-queue.ts import-pending.",
+    "Write a checkpoint report and pending state before finishing. Pending is for real search blockers and feed leads that need a user action (email or MP), never for applications that belong in the queue.",
+    "The scheduled browser is headless. Close every tab and do not leave a window open.",
+    "Do not publish posts, send messages, change the repo, create accounts, or solve CAPTCHAs.",
+    `Write ${path.join(dataDir, "reports", todayIso() + ".md")} with Summary, Search results, In queue, and Skipped.`,
+    `Write ${path.join(dataDir, PENDING_FILE)} with real search blockers and feed leads that need a user action.`,
+  ].join(" ")
+}
+
+function buildApplyPrompt(
+  dataDir: string,
+  config: AutomationConfig,
+  options: ScheduledPromptOptions,
+): string {
+  const apply = config.standingApproval
+    ? "Submit every queued High/Medium fit automatically; no second approval."
+    : "Do not submit; mark queue items needs_you with the saved folder and list them for the user."
+  const max =
+    config.maxApplicationsPerRun === 0
+      ? "No application cap."
+      : `Submit at most ${config.maxApplicationsPerRun} applications this phase; leave the rest queued.`
+  return [
+    ...scheduledHeader(dataDir, options),
+    "This is the apply phase.",
+    "Do not run the job search or the feed search. Work only from saved folders and the apply queue.",
+    `Read ${path.join(dataDir, "state", "user-actions.json")} and process pending report actions before the queue; mark each with npx tsx scripts/actions.ts done --id <id> --result "<what happened>".`,
+    "Read state/apply-queue.json. Run npx tsx scripts/apply-queue.ts import-pending first (it is idempotent).",
+    "Process queued items High first, then Medium. Use npx tsx scripts/apply-queue.ts next --json to pick one and update --id <id> --status applying|applied|blocked|needs_you --reason \"...\" after each item.",
+    "For each item: verify applied.md first; if it exists, mark it applied and skip. If the job folder is missing, mark it blocked.",
+    "Tailor or render resume.pdf, verify the file exists, pass draft-review, write apply-review.md, then submit.",
+    "If draft-review rejects the CV, fix it and re-audit within this phase. If it still fails, mark the item blocked with the exact issue.",
+    "For a feed lead with an email, draft the application email, pass draft-review, add the mailto to Needs you, and mark it needs_you; never send it.",
+    "For a feed lead with an apply URL, open the link and complete the application form; mark it applied or blocked.",
+    "If a form is blocked by CAPTCHA, login, account creation, or a missing required answer, mark it blocked or needs_you with the URL and exact action; close every tab.",
+    max,
+    apply,
+    "Update the report with Applied, In queue, and Needs you. Leave unfinished items queued; never mark them deferred for lack of time.",
+    "The scheduled browser is headless. Close every tab and do not leave a window open.",
+    "Do not publish posts, send messages, change the repo, create accounts, or solve CAPTCHAs.",
+    `Update ${path.join(dataDir, "reports", todayIso() + ".md")} with Applied, In queue, and Needs you.`,
+    `Write ${path.join(dataDir, PENDING_FILE)} with real blockers and feed leads that need a user action.`,
+  ].join(" ")
+}
+
+function buildFullScheduledPrompt(
+  dataDir: string,
+  config: AutomationConfig,
+  options: ScheduledPromptOptions,
 ): string {
   const apply = config.standingApproval
     ? "Auto-apply Medium/High fits without another approval."
@@ -279,20 +380,9 @@ export function buildScheduledPrompt(
     config.maxApplicationsPerRun === 0
       ? "No application cap."
       : `Cap applications at ${config.maxApplicationsPerRun} this run.`
-  const retry =
-    options.retry === true
-      ? "Retry after a transport failure. Read today's report if it exists, job-history.md, applications.md, the job folders, and pending state; skip work already recorded and finish the remaining steps."
-      : ""
   return [
-    "Scheduled run. Enter scheduled mode and do not ask questions.",
-    retry,
-    `Read ${path.join(dataDir, AUTOMATION_FILE)} first.`,
+    ...scheduledHeader(dataDir, options),
     `Read ${path.join(dataDir, "state", "user-actions.json")} and process pending report actions before the search; mark each with npx tsx scripts/actions.ts done --id <id> --result "<what happened>".`,
-    `Read ${path.join(dataDir, "state", "company-preferences.json")} and skip companies with receiveOffers false in the backlog, job search, and feed search.`,
-    `The runner owns ${path.join(dataDir, SEARCH_LOCK_FILE)} for this run; ignore it and never delete it.`,
-    "The working directory is the runtime root. Run commands exactly as written: no cd prefix, no pipes, no redirections. Use read/glob for files.",
-    "Use only the user's data: profile.md, preferences.md, resume/base.md, application-data.md, language.md.",
-    "If any required file is missing, write a setup-incomplete report and stop.",
     `${backlog} Run the ${config.searchWindowHours}-hour job search. ${feed}`,
     "Tailor each Medium/High fit, pass draft-review, then apply.",
     "Do every automatic application before the human-only steps.",
@@ -304,9 +394,28 @@ export function buildScheduledPrompt(
     "Do not publish posts, send messages, change the repo, create accounts, or solve CAPTCHAs.",
     `Write ${path.join(dataDir, "reports", todayIso() + ".md")} with Summary, Applied, Needs you, Skipped.`,
     `Write ${path.join(dataDir, PENDING_FILE)} with every blocker and unfinished job.`,
-  ]
-    .filter((line) => line !== "")
-    .join(" ")
+  ].join(" ")
+}
+
+export function buildScheduledPrompt(
+  dataDir: string,
+  config: AutomationConfig,
+  options: ScheduledPromptOptions = {},
+): string {
+  if (options.phase === "search") return buildSearchPrompt(dataDir, config, options)
+  if (options.phase === "apply") return buildApplyPrompt(dataDir, config, options)
+  return buildFullScheduledPrompt(dataDir, config, options)
+}
+
+/** Milliseconds reserved for the search phase. */
+export function searchTimeoutMs(config: AutomationConfig): number {
+  return (config.maxRuntimeMinutes - config.applyReserveMinutes) * 60_000
+}
+
+/** Milliseconds left for the apply phase after the search elapsed. */
+export function applyTimeoutMs(config: AutomationConfig, elapsedMs: number): number {
+  const remaining = config.maxRuntimeMinutes * 60_000 - elapsedMs
+  return Math.max(5 * 60_000, remaining)
 }
 
 export function parsePendingState(source: string): PendingState | null {

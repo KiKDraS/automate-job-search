@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Scheduled runs now use two phases with separate budgets: a search phase
+  (job search, then feed, then backlog) and an apply phase. The search phase
+  writes every High/Medium fit to `state/apply-queue.json`; the apply phase
+  drains the queue without searching.
+- `apply-queue.ts` adds, lists, imports, and updates queue items with
+  deduplication and persistent statuses.
+
+### Changed
+
+- `maxRuntimeMinutes` is now the total for both phases and
+  `applyReserveMinutes` reserves the apply window. A 90-minute run gives 45
+  minutes to search and 45 to applications; if the search finishes early, the
+  apply phase gets the rest.
+- Applications no longer compete with the job or feed search for the browser.
+  Unfinished applications stay queued instead of being deferred for lack of
+  time.
+
 ## [0.25.4] - 2026-12-10
 
 ### Fixed

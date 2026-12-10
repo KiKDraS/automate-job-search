@@ -18,7 +18,8 @@ and permission rules are in `.opencode/docs/automation-runtime.md`.
 - Open the HTML report after each run **on**.
 - Standing auto-apply **on** when enabling.
 - No application cap (`0`).
-- Runtime cap **60 minutes**.
+- Runtime cap **60 minutes** total: **40 search + 20 apply**. For a bigger
+  application queue, use `--max-runtime 90 --apply-reserve 45`.
 - Model: **OpenCode default** (the model configured in OpenCode; empty in
   `automation.md`).
 
@@ -42,7 +43,8 @@ Flags:
 - `--model <provider/model#variant>` — explicit automation model; empty means the OpenCode default; `--default-model` clears it
 - `--opencode-bin <path>` — override the CLI path when auto-detection fails
 - `--max-applications N` — `0` means no cap
-- `--max-runtime N` — 5–240 minutes
+- `--max-runtime N` — 5–240 minutes, total for both phases
+- `--apply-reserve N` — 5 to max-runtime-5 minutes reserved for the apply phase
 - `--notify` / `--no-notify`
 - `--open-report` / `--no-open-report` — open the HTML report after each run
 - `--feed` / `--no-feed`

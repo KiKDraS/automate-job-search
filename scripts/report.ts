@@ -19,6 +19,7 @@ import { resolveDataDir } from "../lib/data-dir.ts"
 import { parseAutomationConfig, parsePendingState, type PendingState } from "../lib/automation.ts"
 import { readCompanyPreferences } from "../lib/company-preferences.ts"
 import { pendingActions, readActions } from "../lib/report-actions.ts"
+import { readApplyQueue, summarizeApplyQueue } from "../lib/apply-queue.ts"
 import { openFile } from "../lib/open.ts"
 import { openReportInteractive, startReportServer } from "../lib/report-server.ts"
 import { buildReportHtml, stageLabel } from "../lib/report-html.ts"
@@ -178,6 +179,7 @@ async function main(): Promise<void> {
   }
 
   const cards = await collectReportCards(dataDir, pending, reportsDir)
+  const queue = await readApplyQueue(dataDir)
   const companyPreferences = await readCompanyPreferences(dataDir)
   const actionsState = await readActions(dataDir)
   const pendingActionItems = pendingActions(actionsState)
@@ -187,6 +189,7 @@ async function main(): Promise<void> {
       date: reportDate,
       markdown,
       cards,
+      queue,
       companyPreferences,
       actions: actionsState.actions,
       pendingEmpty: pending !== null && pending.items.length === 0,
@@ -197,6 +200,10 @@ async function main(): Promise<void> {
   )
 
   console.log(`Run ${reportDate} — ${cards.length} pendiente(s)`)
+  const queueSummary = summarizeApplyQueue(queue)
+  console.log(
+    `Cola: ${queueSummary.queued} en cola · ${queueSummary.applied} aplicadas · ${queueSummary.blocked} bloqueadas · ${queueSummary.needsYou} con acción pendiente`,
+  )
   for (const [index, card] of cards.entries()) printCard(card, index, dataDir)
   console.log(`Acciones del reporte: ${pendingActionItems.length} pendiente(s)`)
   for (const action of pendingActionItems) {

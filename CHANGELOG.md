@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-15
+
+### Added
+
+- Scheduled runs accept up to two fallback models. Each phase starts with the
+  primary model, retries it once on a provider or transport error, then moves
+  down the chain with the same budget rules. Timeouts never change the model,
+  and an apply phase that wrote an application never retries or falls back.
+  `--fallback-model` and `--no-fallback-models` configure the chain; the log,
+  `last-run.json`, and report show the models used per phase.
+
 ## [0.26.0] - 2026-12-10
 
 ### Added

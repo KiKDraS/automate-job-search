@@ -39,7 +39,7 @@ never hand-build the path.
 ├── outreach-history.md        # outreach log (who, when, what, status)
 ├── application-data.md        # reusable application answers
 ├── applications.md            # consolidated log of submitted applications
-├── automation.md              # scheduled search config (time, interval, model)
+├── automation.md              # scheduled search config (time, interval, model chain)
 ├── bin/                       # legacy wrapper; safe to delete (new wrapper lives in the runtime)
 ├── logs/                      # scheduled run logs + welcome.log
 ├── reports/                   # daily search reports (.md and .html)

@@ -66,8 +66,11 @@ permission.
   and adds every High/Medium fit to `state/apply-queue.json`.
 - The apply phase drains the queue. Unfinished items stay queued for the next
   run; applications cannot consume or cancel the search budget.
-- A transport failure gets one retry per phase when no automatic application
-  was written and at least `min(20 min, half the phase budget)` remains.
+- A recoverable model/provider failure gets one retry on the same model per
+  phase, then moves to the next model in the chain, when no automatic
+  application was written and at least `min(20 min, half the phase budget)`
+  remains.
+- The phase budget running out (`timeout`) never changes the model.
 - Manual records (`Source: user`, `Status: submitted (manual)`) never block a
   retry; `applications.md` alone is not treated as a submission.
 - Scheduled runs write a checkpoint report after the search phase. A failed
@@ -76,6 +79,18 @@ permission.
   pipes, or redirections.
 - The runtime cap is hard: the runner starts `opencode` in its own process
   group and kills the tree (`SIGTERM`, then `SIGKILL`) for each phase.
+
+## Model chain
+
+- `model` is the primary; empty means the active OpenCode model. `fallbackModels`
+  holds up to two secondary models in order.
+- Each phase starts with the primary. On a transport or provider error it
+  retries the same model once; if that fails, it moves to the next model. The
+  same failure rules and phase budget apply to every attempt.
+- A phase that already wrote an application never retries or switches models.
+- `last-run.json` records the chain, the final model, the models used, and the
+  number of fallbacks per phase; the run log records every attempt with its
+  model.
 
 ## Browser profile
 

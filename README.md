@@ -136,7 +136,7 @@ end of `/job/setup`, and you can change it anytime with `/job/schedule`.
 | Auto-apply | Medium/High with standing approval |
 | Applications per run | No cap |
 | Runtime cap | 60 minutes total: 40 search + 20 apply (90/45 for busy queues) |
-| Model | OpenCode default (the model configured in OpenCode) |
+| Model | OpenCode default; up to 2 fallback models on provider errors |
 | Open report | On |
 
 What the run does, in order:

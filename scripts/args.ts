@@ -24,3 +24,14 @@ export function valueAfter(script: string, args: string[], index: number, flag: 
   }
   return value
 }
+
+/** Read every value for a repeatable flag, in order. */
+export function flagValues(script: string, args: string[], flag: string): string[] {
+  const values: string[] = []
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] !== flag) continue
+    values.push(valueAfter(script, args, index, flag))
+    index += 1
+  }
+  return values
+}

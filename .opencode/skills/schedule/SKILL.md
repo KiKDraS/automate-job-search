@@ -22,6 +22,8 @@ and permission rules are in `.opencode/docs/automation-runtime.md`.
   application queue, use `--max-runtime 90 --apply-reserve 45`.
 - Model: **OpenCode default** (the model configured in OpenCode; empty in
   `automation.md`).
+- Fallback models: **none** (up to 2; used only after a model/provider error
+  and one retry on the same model).
 
 ## Commands
 
@@ -41,6 +43,8 @@ Flags:
 - `--search-window N` — hours to look back per run (1–168)
 - `--interval "daily"` or `--interval "every 12h"` (1–24 hours; multiple times require daily)
 - `--model <provider/model#variant>` — explicit automation model; empty means the OpenCode default; `--default-model` clears it
+- `--fallback-model <provider/model#variant>` — add a fallback model (repeat up to 2, in order); replaces the list when passed
+- `--no-fallback-models` — clear the fallback chain
 - `--opencode-bin <path>` — override the CLI path when auto-detection fails
 - `--max-applications N` — `0` means no cap
 - `--max-runtime N` — 5–240 minutes, total for both phases
@@ -72,7 +76,9 @@ Flags:
    - “buscá las últimas 24 horas” → `--search-window 24`
    - “cada 12 horas” → `--interval "every 12h"`
    - “usá el modelo X” → `--model X#max` (or the variant you want)
+   - “usá X y si falla Y o Z” → `--model X#max --fallback-model Y#max --fallback-model Z#max`
    - “volvé al modelo por defecto” → `--default-model`
+   - “sin modelos de respaldo” → `--no-fallback-models`
    - “sin feed” → `--no-feed`
    - “sin auto-apply” → `--no-apply`
    - “repará el scheduler” → `repair`

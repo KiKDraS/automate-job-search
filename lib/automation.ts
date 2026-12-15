@@ -8,12 +8,14 @@
 import { promises as fs } from "node:fs"
 import path from "node:path"
 import { todayIso } from "./jobstore.ts"
+import { MAX_FALLBACK_MODELS } from "./model-chain.ts"
 
 export interface AutomationConfig {
   enabled: boolean
   times: string[]
   interval: string
   model: string
+  fallbackModels: string[]
   standingApproval: boolean
   maxApplicationsPerRun: number
   includeBacklog: boolean
@@ -52,6 +54,7 @@ export const DEFAULT_AUTOMATION: AutomationConfig = {
   times: ["09:00"],
   interval: "daily",
   model: "",
+  fallbackModels: [],
   standingApproval: false,
   maxApplicationsPerRun: 0,
   includeBacklog: true,
@@ -83,6 +86,14 @@ const NUMBER_KEYS = new Set([
 
 /** Split a comma-separated time list; validation checks each entry. */
 export function parseTimes(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item !== "")
+}
+
+/** Split a comma-separated model list; validation checks each entry. */
+export function parseModels(value: string): string[] {
   return value
     .split(",")
     .map((item) => item.trim())
@@ -125,6 +136,10 @@ export function parseAutomationConfig(source: string): AutomationConfig {
       }
       continue
     }
+    if (key === "fallbackModels") {
+      config.fallbackModels = parseModels(value)
+      continue
+    }
     if (key === "time") {
       // Legacy single-time field; a `times` line wins regardless of order.
       if (!sawTimes) config.times = [value]
@@ -144,6 +159,7 @@ export function formatAutomationConfig(config: AutomationConfig): string {
 - times: "${config.times.join(",")}"
 - interval: ${config.interval}
 - model: "${config.model}"
+- fallbackModels: "${config.fallbackModels.join(",")}"
 - standingApproval: ${config.standingApproval}
 - maxApplicationsPerRun: ${config.maxApplicationsPerRun}
 - includeBacklog: ${config.includeBacklog}
@@ -184,6 +200,25 @@ export function validateAutomationConfig(config: AutomationConfig): string[] {
   }
   if (config.model.trim() !== "" && !/^[^\s/]+\/[^\s/]+$/.test(config.model.trim())) {
     errors.push(`model must be provider/model or empty, got ${JSON.stringify(config.model)}`)
+  }
+  if (config.fallbackModels.length > MAX_FALLBACK_MODELS) {
+    errors.push(`at most ${MAX_FALLBACK_MODELS} fallback models are supported`)
+  }
+  for (const fallback of config.fallbackModels) {
+    if (!/^[^\s/]+\/[^\s/]+$/.test(fallback.trim())) {
+      errors.push(
+        `fallback model must be provider/model, got ${JSON.stringify(fallback)}`,
+      )
+    }
+  }
+  if (new Set(config.fallbackModels.map((item) => item.trim())).size !== config.fallbackModels.length) {
+    errors.push("fallback models must be unique")
+  }
+  if (
+    config.model.trim() !== "" &&
+    config.fallbackModels.some((item) => item.trim() === config.model.trim())
+  ) {
+    errors.push("fallback models cannot repeat the primary model")
   }
   if (!Number.isInteger(config.maxApplicationsPerRun) || config.maxApplicationsPerRun < 0) {
     errors.push("maxApplicationsPerRun must be an integer >= 0 (0 = no cap)")

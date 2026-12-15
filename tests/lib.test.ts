@@ -13,12 +13,19 @@ import {
   formatAutomationConfig,
   nextRunAt,
   parseAutomationConfig,
+  parseModels,
   parsePendingState,
   parseTimes,
   searchTimeoutMs,
   validateAutomationConfig,
   type PendingState,
 } from "../lib/automation.ts"
+import {
+  formatModelName,
+  MAX_FALLBACK_MODELS,
+  modelChain,
+  nextModelStep,
+} from "../lib/model-chain.ts"
 import {
   addApplyItem,
   emptyApplyQueue,
@@ -51,9 +58,12 @@ import {
   applicationsWrittenSince,
   canRetryRun,
   classifyRunFailure,
+  isModelRecoverable,
+  isProviderFailure,
   isTransportFailure,
 } from "../lib/retry.ts"
 import { runProcess } from "../lib/run-process.ts"
+import { flagValues } from "../scripts/args.ts"
 import {
   buildRuntimeOpencodeConfig,
   compareRuntime,
@@ -834,7 +844,8 @@ test("parseAutomationConfig round-trips the Markdown config", () => {
 - enabled: true
 - times: "08:30,18:30"
 - interval: daily
-- model: "opencode-go/deepseek-v4.1-flash#max"
+- model: "provider/primary#max"
+- fallbackModels: "provider/fallback-one,provider/fallback-two#high"
 - standingApproval: true
 - maxApplicationsPerRun: 0
 - includeBacklog: true
@@ -850,7 +861,11 @@ test("parseAutomationConfig round-trips the Markdown config", () => {
   assert.equal(config.enabled, true)
   assert.deepEqual(config.times, ["08:30", "18:30"])
   assert.equal(config.interval, "daily")
-  assert.equal(config.model, "opencode-go/deepseek-v4.1-flash#max")
+  assert.equal(config.model, "provider/primary#max")
+  assert.deepEqual(config.fallbackModels, [
+    "provider/fallback-one",
+    "provider/fallback-two#high",
+  ])
   assert.equal(config.maxApplicationsPerRun, 0)
   assert.equal(config.includeFeedSearch, false)
   assert.equal(config.searchWindowHours, 24)
@@ -868,6 +883,11 @@ test("parseAutomationConfig accepts the legacy single time", () => {
 `)
   assert.deepEqual(config.times, ["11:30"])
   assert.deepEqual(parseTimes("11:30, 18:30"), ["11:30", "18:30"])
+  assert.deepEqual(parseModels("provider/a, provider/b#high"), [
+    "provider/a",
+    "provider/b#high",
+  ])
+  assert.deepEqual(parseModels(""), [])
 })
 
 test("validateAutomationConfig rejects bad times, intervals and models", () => {
@@ -875,7 +895,8 @@ test("validateAutomationConfig rejects bad times, intervals and models", () => {
   assert.deepEqual(
     validateAutomationConfig({
       ...DEFAULT_AUTOMATION,
-      model: "opencode-go/deepseek-v4.1-flash#max",
+      model: "provider/primary#max",
+      fallbackModels: ["provider/fallback-one", "provider/fallback-two#high"],
     }),
     [],
   )
@@ -893,6 +914,31 @@ test("validateAutomationConfig rejects bad times, intervals and models", () => {
   )
   assert.ok(validateAutomationConfig({ ...DEFAULT_AUTOMATION, interval: "every 25h" }).length > 0)
   assert.ok(validateAutomationConfig({ ...DEFAULT_AUTOMATION, model: "not-a-model" }).length > 0)
+  assert.ok(
+    validateAutomationConfig({
+      ...DEFAULT_AUTOMATION,
+      fallbackModels: ["provider/a", "provider/b", "provider/c"],
+    }).length > 0,
+  )
+  assert.ok(
+    validateAutomationConfig({
+      ...DEFAULT_AUTOMATION,
+      fallbackModels: ["not-a-model"],
+    }).length > 0,
+  )
+  assert.ok(
+    validateAutomationConfig({
+      ...DEFAULT_AUTOMATION,
+      fallbackModels: ["provider/a", "provider/a"],
+    }).length > 0,
+  )
+  assert.ok(
+    validateAutomationConfig({
+      ...DEFAULT_AUTOMATION,
+      model: "provider/primary",
+      fallbackModels: ["provider/primary"],
+    }).length > 0,
+  )
   assert.ok(validateAutomationConfig({ ...DEFAULT_AUTOMATION, maxRuntimeMinutes: 1 }).length > 0)
   assert.ok(
     validateAutomationConfig({
@@ -1505,7 +1551,7 @@ test("canRetryRun requires a failure, no submission and enough budget", () => {
   assert.equal(canRetryRun({ ...base, maxRuntimeMinutes: 30, elapsedMs: 16 * 60_000 }), false)
 })
 
-test("classifyRunFailure separates timeout, transport and exit", () => {
+test("classifyRunFailure separates timeout, transport, provider and exit", () => {
   assert.equal(classifyRunFailure(0, "", undefined), null)
   assert.equal(
     classifyRunFailure(143, "Error: spawnSync /usr/bin/opencode ETIMEDOUT", undefined),
@@ -1516,7 +1562,64 @@ test("classifyRunFailure separates timeout, transport and exit", () => {
     classifyRunFailure(1, "ECONNRESET: The socket connection was closed unexpectedly"),
     "transport",
   )
-  assert.equal(classifyRunFailure(1, "model not found"), "exit")
+  assert.equal(classifyRunFailure(1, "model not found"), "provider")
+  assert.equal(classifyRunFailure(1, "Timed out waiting for WebSocket data"), "provider")
+  assert.equal(classifyRunFailure(1, "HTTP 429 rate limit exceeded"), "provider")
+  assert.equal(classifyRunFailure(1, "syntax error in prompt"), "exit")
+  assert.equal(isProviderFailure("model not found"), true)
+  assert.equal(isProviderFailure("syntax error"), false)
+  assert.equal(isModelRecoverable("timeout"), false)
+  assert.equal(isModelRecoverable("transport"), true)
+  assert.equal(isModelRecoverable("provider"), true)
+  assert.equal(isModelRecoverable("exit"), false)
+})
+
+test("modelChain puts the primary first and dedupes fallbacks", () => {
+  assert.deepEqual(
+    modelChain({ model: "", fallbackModels: ["provider/fallback-one", "provider/fallback-two#high"] }),
+    ["", "provider/fallback-one", "provider/fallback-two#high"],
+  )
+  assert.deepEqual(
+    modelChain({
+      model: "provider/primary#max",
+      fallbackModels: ["provider/fallback", "provider/primary#max", "provider/fallback"],
+    }),
+    ["provider/primary#max", "provider/fallback"],
+  )
+  assert.equal(formatModelName(""), "OpenCode default")
+  assert.equal(formatModelName("provider/primary#max"), "provider/primary#max")
+  assert.equal(MAX_FALLBACK_MODELS, 2)
+})
+
+test("flagValues reads repeatable flags in order", () => {
+  assert.deepEqual(
+    flagValues(
+      "test",
+      ["--model", "provider/primary", "--fallback-model", "provider/a", "--fallback-model", "provider/b"],
+      "--fallback-model",
+    ),
+    ["provider/a", "provider/b"],
+  )
+  assert.deepEqual(flagValues("test", ["--model", "provider/primary"], "--fallback-model"), [])
+})
+
+test("nextModelStep retries the same model then falls back", () => {
+  const base = {
+    failure: "transport" as const,
+    retryUsed: false,
+    hasNextModel: true,
+    applicationsWritten: false,
+    canRetry: true,
+  }
+  assert.equal(nextModelStep(base), "retry-same")
+  assert.equal(nextModelStep({ ...base, failure: "provider" }), "retry-same")
+  assert.equal(nextModelStep({ ...base, retryUsed: true }), "next-model")
+  assert.equal(nextModelStep({ ...base, failure: "timeout" }), "stop")
+  assert.equal(nextModelStep({ ...base, failure: "exit" }), "stop")
+  assert.equal(nextModelStep({ ...base, applicationsWritten: true }), "stop")
+  assert.equal(nextModelStep({ ...base, canRetry: false }), "stop")
+  assert.equal(nextModelStep({ ...base, retryUsed: true, hasNextModel: false }), "stop")
+  assert.equal(nextModelStep({ ...base, failure: null }), "stop")
 })
 
 test("runProcess returns output and exits", async () => {

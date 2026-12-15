@@ -71,7 +71,8 @@ import {
   syncRuntime,
   type RuntimeStatus,
 } from "../lib/runtime.ts"
-import { fail } from "./args.ts"
+import { fail, flagValues } from "./args.ts"
+import { formatModelName } from "../lib/model-chain.ts"
 
 const SCRIPT = "schedule"
 const LABEL = "com.kikdras.automate-job-search.search"
@@ -177,6 +178,11 @@ function formatModel(config: AutomationConfig): string {
   if (config.model.trim() !== "") return config.model
   const fallback = resolveOpencodeDefaultModel()
   return fallback === null ? "OpenCode default" : `OpenCode default (${fallback})`
+}
+
+function formatFallbacks(config: AutomationConfig): string {
+  if (config.fallbackModels.length === 0) return "none"
+  return config.fallbackModels.map(formatModelName).join(" → ")
 }
 
 function describeDataDir(): string {
@@ -448,6 +454,7 @@ async function statusLine(config: AutomationConfig): Promise<void> {
   )
   console.log(`Search window: ${config.searchWindowHours} hours`)
   console.log(`Model: ${formatModel(config)}`)
+  console.log(`Fallbacks: ${formatFallbacks(config)}`)
   console.log(`Next run: ${formatNext(config)}`)
   console.log(`Scheduler: ${detectScheduler()}`)
   console.log(`Installed: ${(await isInstalled(config)) ? "yes" : "no"}`)
@@ -588,6 +595,9 @@ async function main(): Promise<void> {
   if (searchWindow !== undefined) config.searchWindowHours = Number(searchWindow)
   if (model !== undefined) config.model = model
   if (has(args, "--default-model")) config.model = ""
+  const fallbackFlags = flagValues(SCRIPT, args, "--fallback-model")
+  if (fallbackFlags.length > 0) config.fallbackModels = fallbackFlags
+  if (has(args, "--no-fallback-models")) config.fallbackModels = []
   if (maxApplications !== undefined) config.maxApplicationsPerRun = Number(maxApplications)
   if (maxRuntime !== undefined) config.maxRuntimeMinutes = Number(maxRuntime)
   if (applyReserve !== undefined) config.applyReserveMinutes = Number(applyReserve)
@@ -654,6 +664,7 @@ async function main(): Promise<void> {
     `Budgets: search ${config.maxRuntimeMinutes - config.applyReserveMinutes} min, apply ${config.applyReserveMinutes} min`,
   )
   console.log(`Model: ${formatModel(config)}`)
+  console.log(`Fallbacks: ${formatFallbacks(config)}`)
   console.log(`Open report: ${config.openReport ? "on" : "off"}`)
   console.log(`Next run: ${formatNext(config)}`)
   console.log(`Scheduler target: ${target}`)

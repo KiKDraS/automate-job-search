@@ -40,6 +40,7 @@ import { collectReportCards } from "../lib/report-data.ts"
 import { readCompanyPreferences } from "../lib/company-preferences.ts"
 import { readActions } from "../lib/report-actions.ts"
 import { applicationsWrittenSince, canRetryRun, classifyRunFailure, type RunFailure } from "../lib/retry.ts"
+import { formatModelName, modelChain, nextModelStep } from "../lib/model-chain.ts"
 import { todayIso } from "../lib/jobstore.ts"
 
 const runtimePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -63,6 +64,8 @@ interface RunResult {
 
 interface Attempt {
   index: number
+  model: string
+  kind: "first" | "retry" | "fallback"
   result: RunResult
   elapsedMs: number
 }
@@ -80,11 +83,11 @@ function quoteWindowsArg(value: string): string {
 
 async function runOpenCode(
   prompt: string,
-  config: AutomationConfig,
-  timeoutMs = config.maxRuntimeMinutes * 60_000,
+  model: string,
+  timeoutMs: number,
 ): Promise<RunResult> {
   const args = ["run", "--auto", "--agent", "coach"]
-  if (config.model.trim() !== "") args.push("--model", config.model.trim())
+  if (model.trim() !== "") args.push("--model", model.trim())
   args.push(prompt)
   if (process.platform !== "win32") {
     return runProcess(opencodeBin, args, {
@@ -110,6 +113,9 @@ interface PhaseOutcome {
   attempts: Attempt[]
   elapsedMs: number
   failure: RunFailure | null
+  model: string
+  modelsUsed: string[]
+  fallbacks: number
 }
 
 async function runPhase(
@@ -117,40 +123,93 @@ async function runPhase(
   config: AutomationConfig,
   timeoutMs: number,
 ): Promise<PhaseOutcome> {
-  const prompt = (retry: boolean): string =>
-    buildScheduledPrompt(dataDir, config, { phase, retry })
+  const chain = modelChain(config)
   const attempts: Attempt[] = []
+  const modelsUsed: string[] = []
   const phaseStart = Date.now()
-  let result = await runOpenCode(prompt(false), config, timeoutMs)
-  let elapsedMs = Date.now() - phaseStart
-  attempts.push({ index: 1, result, elapsedMs })
-  let failure = classifyRunFailure(result.status, result.stderr, result.error)
+  let index = 0
+  let retryUsed = false
+  let result: RunResult | null = null
+  let failure: RunFailure | null = null
 
-  if (failure === "transport") {
+  while (true) {
+    const model = chain[index] ?? ""
+    const kind: Attempt["kind"] = retryUsed ? "retry" : index === 0 ? "first" : "fallback"
+    const remainingMs = Math.max(5 * 60_000, timeoutMs - (Date.now() - phaseStart))
+    const started = Date.now()
+    result = await runOpenCode(
+      buildScheduledPrompt(dataDir, config, { phase, retry: kind !== "first" }),
+      model,
+      remainingMs,
+    )
+    attempts.push({
+      index: attempts.length + 1,
+      model,
+      kind,
+      result,
+      elapsedMs: Date.now() - started,
+    })
+    if (!modelsUsed.includes(model)) modelsUsed.push(model)
+    failure = classifyRunFailure(result.status, result.stderr, result.error)
+    if (failure === null) break
+
     const applicationsWritten =
       phase === "apply" ? await applicationsWrittenSince(dataDir, phaseStart) : false
-    const retry = canRetryRun({
+    const canRetry = canRetryRun({
       status: result.status,
-      elapsedMs,
+      elapsedMs: Date.now() - phaseStart,
       maxRuntimeMinutes: timeoutMs / 60_000,
       applicationsWritten,
     })
-    if (retry) {
-      console.log(`${phase}: transport error; retrying once in 60 seconds.`)
-      await sleep(RETRY_DELAY_MS)
-      const remainingMs = Math.max(5 * 60_000, timeoutMs - (Date.now() - phaseStart))
-      result = await runOpenCode(prompt(true), config, remainingMs)
-      elapsedMs = Date.now() - phaseStart
-      attempts.push({ index: 2, result, elapsedMs })
-      failure = classifyRunFailure(result.status, result.stderr, result.error)
-    } else {
-      console.log(
-        `${phase}: transport error; not retrying because an application was written or the phase budget is spent.`,
-      )
+    const step = nextModelStep({
+      failure,
+      retryUsed,
+      hasNextModel: index + 1 < chain.length,
+      applicationsWritten,
+      canRetry,
+    })
+    if (step === "stop") {
+      if (failure === "transport" || failure === "provider") {
+        console.log(
+          `${phase}: ${failure} on ${formatModelName(model)}; stopping (${
+            applicationsWritten ? "an application was written" : "no budget or no next model"
+          }).`,
+        )
+      }
+      break
     }
+    if (step === "retry-same") {
+      retryUsed = true
+      console.log(
+        `${phase}: ${failure} on ${formatModelName(model)}; retrying the same model once.`,
+      )
+      await sleep(RETRY_DELAY_MS)
+      continue
+    }
+    index += 1
+    retryUsed = false
+    console.log(
+      `${phase}: ${failure} on ${formatModelName(model)}; switching to ${formatModelName(
+        chain[index] ?? "",
+      )}.`,
+    )
+    await sleep(RETRY_DELAY_MS)
   }
 
-  return { phase, result, attempts, elapsedMs, failure }
+  if (result === null) {
+    result = { status: 1, stdout: "", stderr: "", error: new Error("no attempt ran") }
+    failure = "exit"
+  }
+  return {
+    phase,
+    result,
+    attempts,
+    elapsedMs: Date.now() - phaseStart,
+    failure,
+    model: attempts[attempts.length - 1]?.model ?? chain[0] ?? "",
+    modelsUsed,
+    fallbacks: Math.max(0, modelsUsed.length - 1),
+  }
 }
 
 async function notify(title: string, body: string, enabled: boolean): Promise<void> {
@@ -292,11 +351,13 @@ async function main(): Promise<void> {
     const overallStatus =
       search.result.status === 0 && apply.result.status === 0 ? 0 : failureStatus
     const failure = search.failure ?? apply.failure
+    const chain = modelChain(config)
+    const chainSummary = chain.map(formatModelName).join(" → ")
 
     const log = [
       `# Scheduled search ${new Date().toISOString()}`,
       `Runtime: ${runtimePath}`,
-      `Model: ${config.model === "" ? "OpenCode default" : config.model}`,
+      `Models: ${chainSummary}`,
       `Budgets: search ${Math.round(searchTimeout / 60_000)} min, apply ${Math.round(applyTimeout / 60_000)} min`,
       `Cleanup: ${cleanupCount} deleted`,
       `Attempts: ${attempts.length}`,
@@ -304,9 +365,13 @@ async function main(): Promise<void> {
         "",
         `# Phase ${phase.phase} — ${phase.attempts.length} attempt(s), ${Math.round(
           phase.elapsedMs / 1000,
-        )}s`,
+        )}s, model ${formatModelName(phase.model)}${
+          phase.fallbacks > 0 ? ` (${phase.fallbacks} fallback(s))` : ""
+        }`,
         ...phase.attempts.flatMap((attempt) => [
-          `# Attempt ${attempt.index} — exit ${attempt.result.status ?? "null"} (${Math.round(
+          `# Attempt ${attempt.index} [${attempt.kind}] ${formatModelName(
+            attempt.model,
+          )} — exit ${attempt.result.status ?? "null"} (${Math.round(
             attempt.elapsedMs / 1000,
           )}s)`,
           attempt.result.error ? `Error: ${attempt.result.error.message}` : "",
@@ -370,7 +435,7 @@ Apply: exit ${apply.result.status ?? "null"}${
         actions: actionsState.actions,
         pendingEmpty: pendingState !== null && pendingState.items.length === 0,
         status: overallStatus === 0 ? "completed" : "error",
-        model: config.model === "" ? "OpenCode default" : config.model,
+        model: `search ${formatModelName(search.model)} · apply ${formatModelName(apply.model)}`,
         reportPath,
       })
       await fs.writeFile(htmlPath, html)
@@ -396,6 +461,7 @@ Apply: exit ${apply.result.status ?? "null"}${
           attempts: attempts.length,
           retried: search.attempts.length > 1 || apply.attempts.length > 1,
           failure,
+          models: chain,
           phases: Object.fromEntries(
             phases.map((phase) => [
               phase.phase,
@@ -404,6 +470,9 @@ Apply: exit ${apply.result.status ?? "null"}${
                 durationMs: phase.elapsedMs,
                 failure: phase.failure,
                 attempts: phase.attempts.length,
+                model: phase.model,
+                modelsUsed: phase.modelsUsed,
+                fallbacks: phase.fallbacks,
               },
             ]),
           ),
@@ -433,6 +502,9 @@ Apply: exit ${apply.result.status ?? "null"}${
       const lines = [
         `Búsqueda y aplicaciones${retried}: ${appliedThisRun} aplicada(s), ${queueSummary.queued} en cola, ${queueSummary.blocked} bloqueada(s), ${pending} con acción pendiente.`,
       ]
+      if (search.fallbacks + apply.fallbacks > 0) {
+        lines.push(`Fallback de modelo: ${search.fallbacks + apply.fallbacks}.`)
+      }
       if (pending > 0) {
         const summary = formatPendingSummary(pendingState, {
           maxItems: 2,
@@ -448,7 +520,9 @@ Apply: exit ${apply.result.status ?? "null"}${
           ? "se agotó el tiempo"
           : value === "transport"
             ? "falla de conexión con el modelo"
-            : "salida con error"
+            : value === "provider"
+              ? "error del proveedor/modelo"
+              : "salida con error"
       const lines = [
         `Búsqueda: ${searchOk ? "OK" : cause(search.failure)}. Aplicación: ${
           applyOk ? "OK" : cause(apply.failure)

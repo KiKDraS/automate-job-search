@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-15
+
 ### Added
 
 - Scheduled runs accept up to two fallback models. Each phase starts with the
